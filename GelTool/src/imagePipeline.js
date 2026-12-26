@@ -1,0 +1,470 @@
+// Non-Destructive Scientific Image Processing & Multi-Channel Fluorescence Engine
+// 非破坏性科学图像处理与多通道荧光融合引擎（保留原始位深、背景均一化、色阶/LUT 与多通道拼图）
+
+const ImagePipeline = (() => {
+  function makeLut(stops) {
+    const lut = new Uint8Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let s0 = stops[0], s1 = stops[stops.length - 1];
+      for (let k = 0; k < stops.length - 1; k++) {
+        if (t >= stops[k][0] && t <= stops[k + 1][0]) { s0 = stops[k]; s1 = stops[k + 1]; break; }
+      }
+      const f = (t - s0[0]) / Math.max(1e-6, s1[0] - s0[0]);
+      lut[i * 3]     = Math.round(s0[1] + (s1[1] - s0[1]) * f);
+      lut[i * 3 + 1] = Math.round(s0[2] + (s1[2] - s0[2]) * f);
+      lut[i * 3 + 2] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
+    }
+    return lut;
+  }
+
+  const LUTS = {
+    none: null,
+    green:  makeLut([[0, 0,0,0], [0.45, 0,145,45], [0.85, 65,255,115], [1, 225,255,235]]),
+    orange: makeLut([[0, 0,0,0], [0.45, 190,65,10], [0.85, 255,165,40], [1, 255,245,210]]),
+    red:    makeLut([[0, 0,0,0], [0.5, 200,18,25], [0.88, 255,95,80], [1, 255,230,225]]),
+    cyan:   makeLut([[0, 0,0,0], [0.5, 0,175,215], [0.88, 95,245,255], [1, 230,255,255]]),
+    blue:   makeLut([[0, 0,0,0], [0.5, 25,95,235], [0.88, 120,185,255], [1, 235,245,255]]),
+    fire:   makeLut([[0, 0,0,0], [0.22, 48,10,115], [0.48, 185,28,85], [0.74, 248,135,15], [0.92, 255,235,95], [1, 255,255,255]])
+  };
+
+  function hexToRgb(hex) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '#ffffff');
+    if (!m) return [255, 255, 255];
+    return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+  }
+
+  let source = null;
+  let bgCache = { key: '', r: null, g: null, b: null };
+  let histogram = new Uint32Array(256);
+
+  // Multi-channel source store: Map<chId, imgObj>
+  const channelSources = new Map();
+  let mcPanels = []; // [{ id, title, color, canvas, isMerge }]
+
+  const tonedCanvas = document.createElement('canvas');
+  const rawCanvas = document.createElement('canvas');
+  const rotatedCanvas = document.createElement('canvas');
+  const croppedCanvas = document.createElement('canvas');
+  const rawCroppedCanvas = document.createElement('canvas');
+
+  let processedGray = null;
+  let processedGrayW = 0, processedGrayH = 0;
+
+  function setSource(imgObj) {
+    source = imgObj;
+    bgCache = { key: '', r: null, g: null, b: null };
+    processedGray = null;
+
+    rawCanvas.width = source.width;
+    rawCanvas.height = source.height;
+    const ctx = rawCanvas.getContext('2d');
+    const id = ctx.createImageData(source.width, source.height);
+    const d = id.data;
+    const n = source.width * source.height;
+    for (let i = 0; i < n; i++) {
+      d[i * 4]     = Math.max(0, Math.min(255, Math.round(source.r[i] * 255)));
+      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(source.g[i] * 255)));
+      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(source.b[i] * 255)));
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+  }
+
+  function getSource() { return source; }
+  function getHistogram() { return histogram; }
+
+  // Multi-channel source management
+  function setChannelSource(chId, imgObj) { channelSources.set(chId, imgObj); }
+  function getChannelSource(chId) { return channelSources.get(chId) || null; }
+  function removeChannelSource(chId) { channelSources.delete(chId); }
+  function clearChannelSources() { channelSources.clear(); mcPanels = []; }
+  function getMcPanels() { return mcPanels; }
+
+  function estimateBackground(arr, w, h, radius) {
+    const scale = Math.max(1, Math.floor(Math.max(w, h) / 220));
+    const sw = Math.max(4, Math.floor(w / scale));
+    const sh = Math.max(4, Math.floor(h / scale));
+    const small = new Float32Array(sw * sh);
+    for (let sy = 0; sy < sh; sy++) {
+      const y0 = Math.min(h - 1, Math.floor(sy * scale));
+      for (let sx = 0; sx < sw; sx++) {
+        const x0 = Math.min(w - 1, Math.floor(sx * scale));
+        small[sy * sw + sx] = arr[y0 * w + x0];
+      }
+    }
+    const rad = Math.max(2, Math.round(radius / scale));
+    const tmp = new Float32Array(sw * sh);
+    const passH = (src, dst) => {
+      for (let y = 0; y < sh; y++) {
+        const row = y * sw;
+        let sum = 0, cnt = 0;
+        for (let x = 0; x <= Math.min(rad, sw - 1); x++) { sum += src[row + x]; cnt++; }
+        for (let x = 0; x < sw; x++) {
+          dst[row + x] = sum / cnt;
+          if (x + rad + 1 < sw) { sum += src[row + x + rad + 1]; cnt++; }
+          if (x - rad >= 0) { sum -= src[row + x - rad]; cnt--; }
+        }
+      }
+    };
+    const passV = (src, dst) => {
+      for (let x = 0; x < sw; x++) {
+        let sum = 0, cnt = 0;
+        for (let y = 0; y <= Math.min(rad, sh - 1); y++) { sum += src[y * sw + x]; cnt++; }
+        for (let y = 0; y < sh; y++) {
+          dst[y * sw + x] = sum / cnt;
+          if (y + rad + 1 < sh) { sum += src[(y + rad + 1) * sw + x]; cnt++; }
+          if (y - rad >= 0) { sum -= src[(y - rad) * sw + x]; cnt--; }
+        }
+      }
+    };
+    passH(small, tmp); passV(tmp, small);
+    passH(small, tmp); passV(tmp, small);
+    let mean = 0;
+    for (let i = 0; i < small.length; i++) mean += small[i];
+    mean /= small.length;
+    return { small, sw, sh, mean };
+  }
+
+  function sampleBilinear(bg, xn, yn) {
+    const fx = Math.max(0, Math.min(bg.sw - 1.001, xn * (bg.sw - 1)));
+    const fy = Math.max(0, Math.min(bg.sh - 1.001, yn * (bg.sh - 1)));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const tx = fx - x0, ty = fy - y0;
+    const i00 = y0 * bg.sw + x0;
+    const top = bg.small[i00] * (1 - tx) + bg.small[i00 + 1] * tx;
+    const bot = bg.small[i00 + bg.sw] * (1 - tx) + bg.small[i00 + bg.sw + 1] * tx;
+    return top * (1 - ty) + bot * ty;
+  }
+
+  function ensureBgCache(radius) {
+    const key = `${source.width}x${source.height}_${radius}`;
+    if (bgCache.key === key) return;
+    bgCache.key = key;
+    bgCache.r = estimateBackground(source.r, source.width, source.height, radius);
+    if (source.isGrayscale) {
+      bgCache.g = bgCache.r; bgCache.b = bgCache.r;
+    } else {
+      bgCache.g = estimateBackground(source.g, source.width, source.height, radius);
+      bgCache.b = estimateBackground(source.b, source.width, source.height, radius);
+    }
+  }
+
+  function computeAutoLevels() {
+    if (!source) return { black: 0, white: 100 };
+    let total = 0;
+    for (let i = 0; i < 256; i++) total += histogram[i];
+    if (total === 0) return { black: 0, white: 100 };
+    const lowCut = total * 0.002, highCut = total * 0.998;
+    let acc = 0, lo = 0, hi = 255;
+    for (let i = 0; i < 256; i++) { acc += histogram[i]; if (acc >= lowCut) { lo = i; break; } }
+    acc = 0;
+    for (let i = 0; i < 256; i++) { acc += histogram[i]; if (acc >= highCut) { hi = i; break; } }
+    if (hi <= lo + 1) { lo = 0; hi = 255; }
+    return { black: +(lo / 255 * 100).toFixed(1), white: +(hi / 255 * 100).toFixed(1) };
+  }
+
+  function process(adjust, mcState = null) {
+    if (!source) return;
+    const w = source.width, h = source.height;
+    if (tonedCanvas.width !== w || tonedCanvas.height !== h) {
+      tonedCanvas.width = w; tonedCanvas.height = h;
+    }
+
+    const useBg = adjust.bgFlatten && adjust.bgStrength > 0;
+    const bgAlpha = useBg ? adjust.bgStrength / 100 : 0;
+    if (useBg) ensureBgCache(adjust.bgRadius || 55);
+
+    const ch = adjust.channel || 'orig';
+    const lut = LUTS[adjust.lut] || null;
+    const preserveRgb = (ch === 'orig' && !lut && !source.isGrayscale);
+
+    const black = Math.max(0, Math.min(0.99, adjust.black / 100));
+    const white = Math.max(black + 0.005, Math.min(1, adjust.white / 100));
+    const invSpan = 1 / (white - black);
+    const bright = adjust.brightness / 200;
+    const contr = adjust.contrast >= 0 ? (1 + adjust.contrast / 65) : Math.max(0.1, 1 + adjust.contrast / 100);
+    const gamma = Math.max(0.15, adjust.gamma);
+    const invGamma = 1 / gamma;
+    const doGamma = Math.abs(gamma - 1.0) > 0.005;
+    const invert = !!adjust.invert;
+
+    const mapTone = (v) => {
+      let x = (v - black) * invSpan;
+      if (x < 0) x = 0; else if (x > 1) x = 1;
+      if (doGamma) x = Math.pow(x, invGamma);
+      x = (x - 0.5) * contr + 0.5 + bright;
+      if (x < 0) x = 0; else if (x > 1) x = 1;
+      if (invert) x = 1 - x;
+      return x;
+    };
+
+    histogram.fill(0);
+    const ctx = tonedCanvas.getContext('2d');
+    const imgData = ctx.createImageData(w, h);
+    const out = imgData.data;
+    const srcR = source.r, srcG = source.g, srcB = source.b;
+
+    for (let y = 0; y < h; y++) {
+      const yn = y / (h - 1 || 1);
+      const rowOff = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = rowOff + x;
+        let rv = srcR[idx], gv = srcG[idx], bv = srcB[idx];
+        if (useBg) {
+          const xn = x / (w - 1 || 1);
+          const bgr = sampleBilinear(bgCache.r, xn, yn);
+          rv = Math.max(0, Math.min(1, rv - bgAlpha * (bgr - bgCache.r.mean)));
+          if (source.isGrayscale) { gv = rv; bv = rv; }
+          else {
+            gv = Math.max(0, Math.min(1, gv - bgAlpha * (sampleBilinear(bgCache.g, xn, yn) - bgCache.g.mean)));
+            bv = Math.max(0, Math.min(1, bv - bgAlpha * (sampleBilinear(bgCache.b, xn, yn) - bgCache.b.mean)));
+          }
+        }
+        let baseLum;
+        if (ch === 'r') baseLum = rv;
+        else if (ch === 'g') baseLum = gv;
+        else if (ch === 'b') baseLum = bv;
+        else baseLum = source.isGrayscale ? rv : (0.299 * rv + 0.587 * gv + 0.114 * bv);
+
+        const bin = Math.max(0, Math.min(255, (baseLum * 255) | 0));
+        histogram[bin]++;
+
+        const o = idx * 4;
+        if (preserveRgb) {
+          out[o]     = (mapTone(rv) * 255 + 0.5) | 0;
+          out[o + 1] = (mapTone(gv) * 255 + 0.5) | 0;
+          out[o + 2] = (mapTone(bv) * 255 + 0.5) | 0;
+          out[o + 3] = 255;
+        } else {
+          const u8 = (mapTone(baseLum) * 255 + 0.5) | 0;
+          if (lut) {
+            out[o] = lut[u8 * 3]; out[o + 1] = lut[u8 * 3 + 1]; out[o + 2] = lut[u8 * 3 + 2];
+          } else {
+            out[o] = u8; out[o + 1] = u8; out[o + 2] = u8;
+          }
+          out[o + 3] = 255;
+        }
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    applyGeometry(tonedCanvas, rotatedCanvas, croppedCanvas, adjust);
+    applyGeometry(rawCanvas, null, rawCroppedCanvas, adjust);
+
+    // Multi-channel Fluorescence Composite & Panel Generation
+    if (mcState && mcState.enabled && mcState.channels.length > 0) {
+      buildMultiChannelPanels(mcState, adjust);
+    } else {
+      mcPanels = [];
+    }
+
+    processedGray = null;
+  }
+
+  function buildMultiChannelPanels(mcState, adjust) {
+    const activeChannels = mcState.channels.filter(c => c.visible && channelSources.has(c.id));
+    if (!activeChannels.length) { mcPanels = []; return; }
+
+    // Reference dimensions from first active channel (or main source)
+    const firstSrc = channelSources.get(activeChannels[0].id);
+    const w = firstSrc.width, h = firstSrc.height;
+    const totalPx = w * h;
+
+    const blend = mcState.blend || 'screen';
+    const mergeR = new Float32Array(totalPx);
+    const mergeG = new Float32Array(totalPx);
+    const mergeB = new Float32Array(totalPx);
+    if (blend === 'multiply') { mergeR.fill(1); mergeG.fill(1); mergeB.fill(1); }
+
+    const resultPanels = [];
+
+    for (const ch of activeChannels) {
+      const src = channelSources.get(ch.id);
+      const [cr, cg, cb] = hexToRgb(ch.color);
+      const crF = cr / 255, cgF = cg / 255, cbF = cb / 255;
+      const bMin = Math.max(0, Math.min(0.99, (ch.black || 0) / 100));
+      const bMax = Math.max(bMin + 0.005, Math.min(1, (ch.white ?? 100) / 100));
+      const invS = 1 / (bMax - bMin);
+      const gain = ch.gain ?? 1.0;
+      const inv = !!ch.invert;
+      const ox = Math.round(ch.offsetX || 0);
+      const oy = Math.round(ch.offsetY || 0);
+
+      const chCvs = document.createElement('canvas');
+      chCvs.width = w; chCvs.height = h;
+      const chCtx = chCvs.getContext('2d');
+      const chImgData = chCtx.createImageData(w, h);
+      const out = chImgData.data;
+
+      const scaleX = src.width / w;
+      const scaleY = src.height / h;
+
+      for (let y = 0; y < h; y++) {
+        const sy = Math.round((y - oy) * scaleY);
+        const rowOut = y * w;
+        for (let x = 0; x < w; x++) {
+          const sx = Math.round((x - ox) * scaleX);
+          let val = 0;
+          if (sx >= 0 && sx < src.width && sy >= 0 && sy < src.height) {
+            const si = sy * src.width + sx;
+            val = src.isGrayscale ? src.r[si] : (0.299 * src.r[si] + 0.587 * src.g[si] + 0.114 * src.b[si]);
+          }
+          let t = (val - bMin) * invS;
+          if (t < 0) t = 0; else if (t > 1) t = 1;
+          t = Math.min(1, t * gain);
+          if (inv) t = 1 - t;
+
+          const pr = t * crF, pg = t * cgF, pb = t * cbF;
+          const idx = rowOut + x;
+          out[idx * 4]     = (pr * 255 + 0.5) | 0;
+          out[idx * 4 + 1] = (pg * 255 + 0.5) | 0;
+          out[idx * 4 + 2] = (pb * 255 + 0.5) | 0;
+          out[idx * 4 + 3] = 255;
+
+          if (blend === 'screen') {
+            // Physically additive fluorescence with soft highlight preservation
+            mergeR[idx] = Math.min(1, mergeR[idx] + pr);
+            mergeG[idx] = Math.min(1, mergeG[idx] + pg);
+            mergeB[idx] = Math.min(1, mergeB[idx] + pb);
+          } else if (blend === 'max') {
+            if (pr > mergeR[idx]) mergeR[idx] = pr;
+            if (pg > mergeG[idx]) mergeG[idx] = pg;
+            if (pb > mergeB[idx]) mergeB[idx] = pb;
+          } else {
+            mergeR[idx] *= pr; mergeG[idx] *= pg; mergeB[idx] *= pb;
+          }
+        }
+      }
+      chCtx.putImageData(chImgData, 0, 0);
+
+      if (mcState.layout !== 'merge') {
+        const croppedCh = document.createElement('canvas');
+        applyGeometry(chCvs, null, croppedCh, adjust);
+        resultPanels.push({ id: ch.id, title: ch.name || 'Channel', color: ch.color, canvas: croppedCh, isMerge: false });
+      }
+    }
+
+    // Build Merge Canvas
+    const mergeRawCvs = document.createElement('canvas');
+    mergeRawCvs.width = w; mergeRawCvs.height = h;
+    const mCtx = mergeRawCvs.getContext('2d');
+    const mData = mCtx.createImageData(w, h);
+    const md = mData.data;
+    for (let i = 0; i < totalPx; i++) {
+      md[i * 4]     = (mergeR[i] * 255 + 0.5) | 0;
+      md[i * 4 + 1] = (mergeG[i] * 255 + 0.5) | 0;
+      md[i * 4 + 2] = (mergeB[i] * 255 + 0.5) | 0;
+      md[i * 4 + 3] = 255;
+    }
+    mCtx.putImageData(mData, 0, 0);
+
+    const mergeCropped = document.createElement('canvas');
+    applyGeometry(mergeRawCvs, rotatedCanvas, mergeCropped, adjust);
+
+    // Sync main croppedCanvas with Merge so Densitometry & status readout also work seamlessly!
+    croppedCanvas.width = mergeCropped.width;
+    croppedCanvas.height = mergeCropped.height;
+    croppedCanvas.getContext('2d').drawImage(mergeCropped, 0, 0);
+
+    if (mcState.layout === 'merge' || mcState.showMerge) {
+      resultPanels.push({ id: 'merge', title: 'Merge', color: '#ffffff', canvas: mergeCropped, isMerge: true });
+    }
+
+    mcPanels = resultPanels;
+  }
+
+  function applyGeometry(srcCvs, outRotCvs, outCropCvs, adjust) {
+    const sw = srcCvs.width, sh = srcCvs.height;
+    const rot90 = ((adjust.rotate90 || 0) % 360 + 360) % 360;
+    const fineRad = ((adjust.rotateDeg || 0) * Math.PI) / 180;
+    const swap = (rot90 === 90 || rot90 === 270);
+    const rw = swap ? sh : sw;
+    const rh = swap ? sw : sh;
+
+    const targetRot = outRotCvs || document.createElement('canvas');
+    if (targetRot.width !== rw || targetRot.height !== rh) {
+      targetRot.width = rw; targetRot.height = rh;
+    }
+    const rctx = targetRot.getContext('2d');
+    rctx.save();
+    rctx.fillStyle = adjust.invert ? '#ffffff' : '#000000';
+    rctx.fillRect(0, 0, rw, rh);
+    rctx.translate(rw / 2, rh / 2);
+    rctx.rotate((rot90 * Math.PI) / 180 + fineRad);
+    rctx.scale(adjust.flipH ? -1 : 1, adjust.flipV ? -1 : 1);
+    rctx.imageSmoothingEnabled = true;
+    rctx.imageSmoothingQuality = 'high';
+    rctx.drawImage(srcCvs, -sw / 2, -sh / 2);
+    rctx.restore();
+
+    const crop = adjust.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const cx = Math.max(0, Math.round(crop.x * rw));
+    const cy = Math.max(0, Math.round(crop.y * rh));
+    const cw = Math.max(8, Math.min(rw - cx, Math.round(crop.w * rw)));
+    const ch = Math.max(8, Math.min(rh - cy, Math.round(crop.h * rh)));
+
+    if (outCropCvs.width !== cw || outCropCvs.height !== ch) {
+      outCropCvs.width = cw; outCropCvs.height = ch;
+    }
+    const cctx = outCropCvs.getContext('2d');
+    cctx.clearRect(0, 0, cw, ch);
+    cctx.drawImage(targetRot, cx, cy, cw, ch, 0, 0, cw, ch);
+  }
+
+  function getProcessedGray() {
+    if (processedGray && processedGrayW === croppedCanvas.width && processedGrayH === croppedCanvas.height) {
+      return { data: processedGray, width: processedGrayW, height: processedGrayH };
+    }
+    const w = croppedCanvas.width, h = croppedCanvas.height;
+    if (!w || !h) return null;
+    const ctx = croppedCanvas.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, w, h).data;
+    processedGray = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      processedGray[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+    }
+    processedGrayW = w; processedGrayH = h;
+    return { data: processedGray, width: w, height: h };
+  }
+
+  function sampleIntensityAt(normX, normY) {
+    const pg = getProcessedGray();
+    if (!pg) return null;
+    const px = Math.max(0, Math.min(pg.width - 1, Math.floor(normX * pg.width)));
+    const py = Math.max(0, Math.min(pg.height - 1, Math.floor(normY * pg.height)));
+    return { px, py, val: pg.data[py * pg.width + px], rawMax: source ? source.rawMax : 255 };
+  }
+
+  function getCanvases() {
+    return { rotatedCanvas, croppedCanvas, rawCroppedCanvas, tonedCanvas, rawCanvas };
+  }
+
+  function serializeChannelSources() {
+    const out = {};
+    for (const [id, src] of channelSources.entries()) {
+      const c = document.createElement('canvas');
+      c.width = src.width; c.height = src.height;
+      const ctx = c.getContext('2d');
+      const imgData = ctx.createImageData(src.width, src.height);
+      const d = imgData.data;
+      const n = src.width * src.height;
+      for (let i = 0; i < n; i++) {
+        d[i * 4]     = Math.max(0, Math.min(255, Math.round(src.r[i] * 255)));
+        d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(src.g[i] * 255)));
+        d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(src.b[i] * 255)));
+        d[i * 4 + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      out[id] = { fileName: src.fileName, bitDepth: src.bitDepth, dataUrl: c.toDataURL('image/png') };
+    }
+    return out;
+  }
+
+  return {
+    setSource, getSource, getHistogram, computeAutoLevels,
+    process, getCanvases, getProcessedGray, sampleIntensityAt,
+    setChannelSource, getChannelSource, removeChannelSource, clearChannelSources,
+    getMcPanels, serializeChannelSources
+  };
+})();

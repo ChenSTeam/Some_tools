@@ -1,0 +1,420 @@
+// Multi-Format Export Engine: PNG / JPG / WebP / Editable Vector PDF / AI-Ready Layered SVG & Copy-to-AI
+// 多格式导出引擎：PNG / JPG / WebP / 矢量 PDF / 分层 SVG / 工程文件保存与一键复制分层矢量到 AI
+
+const GelExporter = (() => {
+  function escXml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Extract clean primary font name for Adobe Illustrator compatibility
+  function primarySvgFont(fontFam) {
+    if (!fontFam) return 'Arial';
+    const first = fontFam.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+    if (first === '-apple-system') return 'PingFang SC, Microsoft YaHei, Arial';
+    return first;
+  }
+
+  function renderToCanvas(state, scale = 2) {
+    const { croppedCanvas } = ImagePipeline.getCanvases();
+    const layout = GelRenderer.computeLayout(croppedCanvas, state, false);
+    const out = document.createElement('canvas');
+    out.width = Math.round(layout.totalW * scale);
+    out.height = Math.round(layout.totalH * scale);
+    const ctx = out.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    GelRenderer.renderFigure(ctx, croppedCanvas, null, state, { isExport: true });
+    return out;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3500);
+  }
+
+  function getBaseName() {
+    const src = ImagePipeline.getSource();
+    return (src?.fileName || 'gel_figure').replace(/\.[^.]+$/, '');
+  }
+
+  function exportBitmap(state, format = 'png', scale = 2, quality = 0.95) {
+    const out = renderToCanvas(state, scale);
+    const mimeMap = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
+    const extMap = { png: 'png', jpeg: 'jpg', webp: 'webp' };
+    const mime = mimeMap[format] || 'image/png';
+    const ext = extMap[format] || 'png';
+    out.toBlob((blob) => {
+      if (blob) downloadBlob(blob, `${getBaseName()}_geltool_${scale}x.${ext}`);
+    }, mime, quality);
+  }
+
+  async function copyPngToClipboard(state, scale = 2) {
+    const out = renderToCanvas(state, scale);
+    return new Promise((resolve, reject) => {
+      out.toBlob(async (blob) => {
+        if (!blob) return reject(new Error('Canvas empty'));
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          resolve(true);
+        } catch (err) {
+          reject(err);
+        }
+      }, 'image/png');
+    });
+  }
+
+  // Generate Adobe Illustrator / Figma / Inkscape Optimized Layered SVG
+  // - Uses xmlns:xlink + both href & xlink:href so every version of AI imports embedded gels cleanly
+  // - Uses explicit dy="0.35em" for vertical centering (AI ignores dominant-baseline="central")
+  // - Organizes every logical element type into named <g id="..."> layers!
+  function generateSVG(state) {
+    const { croppedCanvas } = ImagePipeline.getCanvases();
+    const layout = GelRenderer.computeLayout(croppedCanvas, state, false);
+    const { block, gelX, gelY, gelW, gelH, totalW, totalH } = layout;
+
+    const svgFont = escXml(primarySvgFont(state.layout.fontFamily));
+    const fontFam = state.layout.fontFamily || 'Arial, Helvetica, sans-serif';
+    const defaultTextColor = state.layout.textColor || (state.layout.bgColor === '#000000' ? '#ffffff' : '#111111');
+    const laneXs = getLanePositions(state.lanes);
+
+    const parts = [];
+    parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">`);
+
+    // Layer 1: Background
+    if (state.layout.bgColor !== 'transparent') {
+      parts.push(`  <g id="Background">`);
+      parts.push(`    <rect x="0" y="0" width="${totalW}" height="${totalH}" fill="${escXml(state.layout.bgColor)}"/>`);
+      parts.push(`  </g>`);
+    }
+
+    // Layer 2: Gel Panel Images (each channel / merge is its own separate layer image!)
+    parts.push(`  <g id="Gel_Images">`);
+    for (const p of block.rects) {
+      const px = gelX + p.rx, py = gelY + p.ry;
+      const dataUrl = p.canvas.toDataURL('image/png');
+      const layerId = escXml((p.title || p.id || 'Gel').replace(/[^a-zA-Z0-9_\u4e00-\u9fa5-]/g, '_'));
+      parts.push(`    <image id="Panel_${layerId}" x="${px}" y="${py}" width="${p.rw}" height="${p.rh}" href="${dataUrl}" xlink:href="${dataUrl}" preserveAspectRatio="none"/>`);
+    }
+    parts.push(`  </g>`);
+
+    // Layer 3: Panel Borders
+    if (state.layout.borderWidth > 0) {
+      const bw = state.layout.borderWidth, half = bw / 2;
+      parts.push(`  <g id="Borders">`);
+      for (const p of block.rects) {
+        const px = gelX + p.rx, py = gelY + p.ry;
+        parts.push(`    <rect x="${px - half}" y="${py - half}" width="${p.rw + bw}" height="${p.rh + bw}" fill="none" stroke="${escXml(state.layout.borderColor)}" stroke-width="${bw}"/>`);
+      }
+      parts.push(`  </g>`);
+    }
+
+    // Layer 4: Multi-Channel Panel Titles
+    if (block.showTitles) {
+      parts.push(`  <g id="Channel_Titles" font-family="${svgFont}" font-size="${block.titleFs}" font-weight="bold">`);
+      for (const p of block.rects) {
+        if (!p.title || p.titleY === null) continue;
+        const cx = (gelX + p.rx + p.rw / 2).toFixed(1);
+        const ty = (gelY + p.titleY).toFixed(1);
+        const col = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
+        parts.push(`    <text x="${cx}" y="${ty}" fill="${escXml(col)}" text-anchor="middle">${escXml(p.title)}</text>`);
+      }
+      parts.push(`  </g>`);
+    }
+
+    const topPanels = block.mode === 'horizontal' ? block.rects : [block.rects[0]];
+    const lanePos = state.lanes.position || 'belowMatrix';
+    const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
+    let topCursorY = gelY - 10;
+
+    const emitLanesSvg = (isBottom) => {
+      if (!state.lanes.enabled) return;
+      const fs = state.lanes.fontSize || 14;
+      const fw = state.lanes.bold ? 'bold' : 'normal';
+      const ang = isBottom ? 0 : (state.lanes.angle || 0);
+      const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
+      const baseY = isBottom ? (gelY + gelH + 10 + fs * 0.85) : topCursorY;
+      let maxH = fs + 6;
+      parts.push(`  <g id="Lane_Labels" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}" fill="${escXml(defaultTextColor)}">`);
+      for (const tp of targetPanels) {
+        for (let i = 0; i < state.lanes.count; i++) {
+          const lbl = state.lanes.labels[i] ?? '';
+          if (!lbl) continue;
+          const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
+          if (ang === 0) {
+            parts.push(`    <text x="${lx}" y="${baseY.toFixed(1)}" text-anchor="middle">${escXml(lbl)}</text>`);
+          } else {
+            parts.push(`    <text x="0" y="0" dy="0.35em" transform="translate(${lx},${baseY.toFixed(1)}) rotate(${ang})" text-anchor="start">${escXml(lbl)}</text>`);
+            const tw = GelRenderer.measureTextW(lbl, `${state.lanes.bold ? 'bold ' : ''}${fs}px ${fontFam}`);
+            const hU = Math.abs(Math.sin((ang * Math.PI) / 180)) * tw + fs * 0.8;
+            if (hU > maxH) maxH = hU;
+          }
+        }
+      }
+      parts.push(`  </g>`);
+      if (!isBottom) topCursorY -= (maxH + 6);
+    };
+
+    const emitMatrixSvg = () => {
+      if (!hasMatrix) return;
+      const mfs = state.matrix.fontSize || 13;
+      const rh = state.matrix.rowHeight || 22;
+      const rows = state.matrix.rows;
+      const titleAlign = state.matrix.titleAlign || 'right';
+      const maxTitleW = Math.max(24, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
+      const titleLeftX = gelX - 12 - maxTitleW;
+
+      parts.push(`  <g id="Condition_Matrix" font-family="${svgFont}" font-size="${mfs}" fill="${escXml(defaultTextColor)}">`);
+      if (state.matrix.showDivider) {
+        parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + 1).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + 1).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="1"/>`);
+        topCursorY -= 4;
+      }
+      for (let ri = rows.length - 1; ri >= 0; ri--) {
+        const row = rows[ri];
+        const ry = (topCursorY - rh / 2).toFixed(1);
+        if (state.matrix.showRowLines && ri < rows.length - 1) {
+          parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${topCursorY.toFixed(1)}" x2="${gelX + gelW}" y2="${topCursorY.toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.8"/>`);
+        }
+        const tx = titleAlign === 'left' ? titleLeftX.toFixed(1) : (gelX - 12).toFixed(1);
+        const anchor = titleAlign === 'left' ? 'start' : 'end';
+        parts.push(`    <text x="${tx}" y="${ry}" dy="0.35em" text-anchor="${anchor}" font-weight="bold">${escXml(row.title || '')}</text>`);
+        for (const tp of topPanels) {
+          for (let i = 0; i < state.lanes.count; i++) {
+            const disp = formatMatrixCell(row.values ? row.values[i] : '');
+            if (!disp) continue;
+            const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
+            const isSym = disp === '+' || disp === '−';
+            parts.push(`    <text x="${lx}" y="${ry}" dy="0.35em" text-anchor="middle"${isSym ? ` font-weight="bold" font-size="${mfs + 1}"` : ''}>${escXml(disp)}</text>`);
+          }
+        }
+        topCursorY -= rh;
+      }
+      parts.push(`  </g>`);
+      topCursorY -= 5;
+    };
+
+    // Layers 5 & 6: Lane Labels + Condition Matrix
+    if (lanePos === 'bottom') { emitMatrixSvg(); emitLanesSvg(true); }
+    else if (lanePos === 'aboveMatrix') { emitMatrixSvg(); emitLanesSvg(false); }
+    else { emitLanesSvg(false); emitMatrixSvg(); }
+
+    // Layer 7: Group Brackets
+    if (state.brackets.length) {
+      parts.push(`  <g id="Group_Brackets" font-family="${svgFont}">`);
+      for (const tp of topPanels) {
+        const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
+        const padHalf = Math.min(laneStep * 0.34, 24);
+        for (const br of state.brackets) {
+          const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
+          const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
+          const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf;
+          const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf;
+          const by = topCursorY - (br.rowLevel || 0) * 28;
+          const col = escXml(br.color || defaultTextColor);
+          const fs = br.fontSize || 12;
+          parts.push(`    <path d="M ${x0.toFixed(1)} ${(by + 5).toFixed(1)} L ${x0.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${(by + 5).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.6"/>`);
+          parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+        }
+      }
+      parts.push(`  </g>`);
+    }
+
+    // Layer 8: Marker Rulers
+    const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
+    for (const mk of state.markers) {
+      const isRight = mk.side === 'right';
+      const edgeX = isRight ? (gelX + gelW) : gelX;
+      const tickLen = mk.tickLength || 7;
+      const fs = mk.fontSize || 13;
+      const col = escXml(mk.color || defaultTextColor);
+      const anchor = isRight ? 'start' : 'end';
+      const layerName = isRight ? 'Markers_Right' : 'Markers_Left';
+      parts.push(`  <g id="${layerName}_${escXml(mk.id)}" font-family="${svgFont}" font-size="${fs}" font-weight="bold">`);
+      if (mk.showUnitHeader && mk.unit) {
+        const ux = isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5;
+        parts.push(`    <text x="${ux}" y="${gelY + markerPanels[0].ry - 6}" fill="${col}" text-anchor="${anchor}">(${escXml(mk.unit)})</text>`);
+      }
+      for (const mp of markerPanels) {
+        for (const b of mk.bands) {
+          const by = (gelY + mp.ry + b.y * mp.rh).toFixed(1);
+          const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
+          const lx = isRight ? tx + 5 : tx - 5;
+          parts.push(`    <line x1="${edgeX}" y1="${by}" x2="${tx}" y2="${by}" stroke="${col}" stroke-width="1.5"/>`);
+          parts.push(`    <text x="${lx}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
+        }
+      }
+      parts.push(`  </g>`);
+    }
+
+    // Layer 9: Free Annotations
+    if (state.annotations.length) {
+      parts.push(`  <g id="Annotations" font-family="${svgFont}">`);
+      for (const an of state.annotations) {
+        const x1 = gelX + an.x * gelW, y1 = gelY + an.y * gelH;
+        const x2 = gelX + (an.x2 ?? an.x) * gelW, y2 = gelY + (an.y2 ?? an.y) * gelH;
+        const col = escXml(an.color || '#ef4444');
+        const sw = an.strokeWidth || 2;
+        const dash = an.dashed ? ' stroke-dasharray="6 4"' : '';
+
+        if (an.type === 'arrow') {
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          const head = 8 + sw * 2;
+          const p1x = x2 - head * Math.cos(ang - 0.45), p1y = y2 - head * Math.sin(ang - 0.45);
+          const p2x = x2 - head * Math.cos(ang + 0.45), p2y = y2 - head * Math.sin(ang + 0.45);
+          parts.push(`    <g id="Arrow_${escXml(an.id)}">`);
+          parts.push(`      <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`      <polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${col}"/>`);
+          parts.push(`    </g>`);
+        } else if (an.type === 'triangle') {
+          const sz = 7 + sw * 2.2;
+          const dir = an.dir || 'right';
+          let pts;
+          if (dir === 'right') pts = `${x1 + sz},${y1} ${x1 - sz * 0.7},${y1 - sz * 0.7} ${x1 - sz * 0.7},${y1 + sz * 0.7}`;
+          else if (dir === 'left') pts = `${x1 - sz},${y1} ${x1 + sz * 0.7},${y1 - sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
+          else if (dir === 'down') pts = `${x1},${y1 + sz} ${x1 - sz * 0.7},${y1 - sz * 0.7} ${x1 + sz * 0.7},${y1 - sz * 0.7}`;
+          else pts = `${x1},${y1 - sz} ${x1 - sz * 0.7},${y1 + sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
+          parts.push(`    <polygon id="Tri_${escXml(an.id)}" points="${pts}" fill="${col}"/>`);
+        } else if (an.type === 'pointer') {
+          const onRight = x2 >= x1;
+          const tipX = onRight ? Math.min(x1, x2) : Math.max(x1, x2);
+          const tailX = onRight ? Math.max(x2, gelX + gelW + 14) : Math.min(x2, gelX - 14);
+          const hs = 5 + sw, sign = onRight ? 1 : -1;
+          const fs = an.fontSize || 13, fw = an.bold ? 'bold' : 'normal';
+          const anchor = onRight ? 'start' : 'end';
+          const tx = tailX + (onRight ? 6 : -6);
+          parts.push(`    <g id="Pointer_${escXml(an.id)}">`);
+          parts.push(`      <line x1="${tailX.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${tipX.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${col}" stroke-width="${sw}"/>`);
+          parts.push(`      <polygon points="${tipX.toFixed(1)},${y1.toFixed(1)} ${(tipX + sign * hs).toFixed(1)},${(y1 - hs * 0.6).toFixed(1)} ${(tipX + sign * hs).toFixed(1)},${(y1 + hs * 0.6).toFixed(1)}" fill="${col}"/>`);
+          parts.push(`      <text x="${tx.toFixed(1)}" y="${y1.toFixed(1)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
+          parts.push(`    </g>`);
+        } else if (an.type === 'rect') {
+          parts.push(`    <rect id="Rect_${escXml(an.id)}" x="${Math.min(x1, x2).toFixed(1)}" y="${Math.min(y1, y2).toFixed(1)}" width="${Math.abs(x2 - x1).toFixed(1)}" height="${Math.abs(y2 - y1).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+        } else if (an.type === 'text') {
+          parts.push(`    <text id="Text_${escXml(an.id)}" x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" dy="0.35em" font-size="${an.fontSize || 15}" font-weight="${an.bold ? 'bold' : 'normal'}" fill="${col}" text-anchor="middle">${escXml(an.text || 'Label')}</text>`);
+        }
+      }
+      parts.push(`  </g>`);
+    }
+
+    parts.push(`</svg>`);
+    return parts.join('\n');
+  }
+
+  function exportSVG(state) {
+    const svgText = generateSVG(state);
+    const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+    downloadBlob(blob, `${getBaseName()}_geltool.svg`);
+  }
+
+  async function exportPDF(state) {
+    const blob = await VectorPdfWriter.buildPdfBlob(state);
+    downloadBlob(blob, `${getBaseName()}_geltool.pdf`);
+  }
+
+  // Copy Editable Layered SVG directly to Clipboard for Adobe Illustrator / Figma / Inkscape!
+  async function copyVectorToAI(state) {
+    const svgText = generateSVG(state);
+    // 1. Try writing both image/svg+xml + text/plain (Adobe Illustrator & Figma parse SVG from clipboard!)
+    if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+      try {
+        const items = {
+          'text/plain': new Blob([svgText], { type: 'text/plain' })
+        };
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'image/svg+xml': new Blob([svgText], { type: 'image/svg+xml' }),
+              'text/plain': new Blob([svgText], { type: 'text/plain' })
+            })
+          ]);
+          return true;
+        } catch {
+          // Some browsers restrict image/svg+xml MIME in ClipboardItem; writing SVG XML to text/plain
+          // works natively in Adobe Illustrator (CC 2019+), Figma, and Inkscape!
+          await navigator.clipboard.write([new ClipboardItem(items)]);
+          return true;
+        }
+      } catch {
+        // Fall through to writeText / execCommand
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(svgText);
+      return true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = svgText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (!ok) throw new Error('Clipboard access denied');
+      return true;
+    }
+  }
+
+  function buildProcessingLog(state) {
+    const src = ImagePipeline.getSource();
+    const a = state.adjust;
+    const mc = state.multichannel;
+    const isLinear = Math.abs(a.gamma - 1.0) < 0.005 && !a.bgFlatten;
+    const lines = [
+      `=== GelTool ${GELTOOL_VERSION} Processing Record ===`,
+      `Timestamp: ${new Date().toISOString()}`,
+      `Source: ${src ? `${src.fileName} (${src.width}×${src.height}, ${src.bitDepth}-bit)` : 'None'}`,
+      `Integrity: ${isLinear ? 'LINEAR GLOBAL ADJUSTMENT ONLY' : 'INCLUDES NONLINEAR / SPATIAL CORRECTION (disclose in Methods)'}`,
+      `Channel: ${a.channel} | LUT: ${a.lut} | Invert: ${a.invert ? 'Yes' : 'No'}`,
+      `Levels: Black=${a.black.toFixed(1)}%, White=${a.white.toFixed(1)}%, Gamma=${a.gamma.toFixed(2)}`,
+      `Brightness: ${a.brightness} | Contrast: ${a.contrast}`,
+      `Background Flatten: ${a.bgFlatten ? `ON (Strength ${a.bgStrength}%, Radius ${a.bgRadius}px)` : 'OFF'}`,
+      `Geometry: Rotate=${(a.rotate90 || 0) + (a.rotateDeg || 0)}°, FlipH=${a.flipH}, FlipV=${a.flipV}`,
+      `Crop (norm): x=${a.crop.x.toFixed(3)}, y=${a.crop.y.toFixed(3)}, w=${a.crop.w.toFixed(3)}, h=${a.crop.h.toFixed(3)}`
+    ];
+    if (mc && mc.enabled && mc.channels.length) {
+      lines.push(`Multi-Channel: ON | Layout=${mc.layout} | Blend=${mc.blend} | Channels=${mc.channels.map(c => `${c.name}(${c.color}, [${c.black}-${c.white}%], gain=${c.gain})`).join('; ')}`);
+    }
+    return lines.join('\n');
+  }
+
+  function saveProject(state) {
+    const src = ImagePipeline.getSource();
+    if (!src) return;
+    const { rawCanvas } = ImagePipeline.getCanvases();
+    const payload = {
+      version: 2,
+      app: 'GelTool',
+      appVersion: GELTOOL_VERSION,
+      savedAt: new Date().toISOString(),
+      sourceMeta: {
+        fileName: src.fileName,
+        width: src.width,
+        height: src.height,
+        bitDepth: src.bitDepth,
+        isGrayscale: src.isGrayscale
+      },
+      sourceDataUrl: rawCanvas.toDataURL('image/png'),
+      channelSources: ImagePipeline.serializeChannelSources(),
+      state
+    };
+    downloadBlob(new Blob([JSON.stringify(payload)], { type: 'application/json' }), `${getBaseName()}.geltool.json`);
+  }
+
+  return {
+    renderToCanvas, exportBitmap, copyPngToClipboard,
+    exportSVG, generateSVG, exportPDF, copyVectorToAI,
+    buildProcessingLog, saveProject
+  };
+})();

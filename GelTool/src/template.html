@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GelTool v1.0.0 — 通用胶图与多通道荧光处理工坊 (DNA / SDS-PAGE / Western Blot)</title>
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <!-- Hidden File Inputs -->
+  <input type="file" id="fileInput" accept="image/*,.tif,.tiff,.json" style="display:none">
+  <input type="file" id="projInput" accept=".json,.geltool.json" style="display:none">
+  <input type="file" id="channelFileInput" accept="image/*,.tif,.tiff" multiple style="display:none">
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <div class="brand">
+        <div class="brand-logo">GT</div>
+        <span class="brand-name" data-i18n="appName">GelTool</span>
+        <span class="brand-version" id="appVersionBadge">v1.0.0</span>
+        <span class="brand-tag" data-i18n="appTag">通用胶图工坊</span>
+      </div>
+
+      <button class="btn" id="btnOpenFile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span data-i18n="openFile">打开图片</span>
+      </button>
+
+      <div class="dropdown" id="demoDropdown">
+        <button class="btn" id="btnDemoMenu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="13" y2="16"/></svg>
+          <span data-i18n="demoGels">示例胶图</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item" data-demo="dna">
+            <div><div data-i18n="demoDna">DNA 琼脂糖胶 (EtBr)</div><div class="dropdown-sub" data-i18n="demoDnaSub">DL2000 + PCR 产物</div></div>
+          </button>
+          <button class="dropdown-item" data-demo="protein">
+            <div><div data-i18n="demoProtein">SDS-PAGE 蛋白胶</div><div class="dropdown-sub" data-i18n="demoProteinSub">考马斯亮蓝 + 10-180 kDa</div></div>
+          </button>
+          <button class="dropdown-item" data-demo="wb">
+            <div><div data-i18n="demoWb">Western Blot (ECL)</div><div class="dropdown-sub" data-i18n="demoWbSub">化学发光 + 条件矩阵</div></div>
+          </button>
+          <button class="dropdown-item" data-demo="multichannel">
+            <div><div data-i18n="demoMulti">双色荧光多通道拼图</div><div class="dropdown-sub" data-i18n="demoMultiSub">绿色 + 红色通道 + 合并拼板</div></div>
+          </button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="btnLoadProjMenu"><span data-i18n="loadProject">打开工程</span><span class="dropdown-sub">.geltool.json</span></button>
+          <button class="dropdown-item" id="btnSaveProjMenu"><span data-i18n="saveProject">保存工程</span><span class="dropdown-sub">.geltool.json</span></button>
+        </div>
+      </div>
+
+      <div class="divider-v"></div>
+
+      <button class="btn btn-icon" id="btnUndo" data-i18n-title="undo" title="撤销 (Ctrl+Z)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btnRedo" data-i18n-title="redo" title="重做 (Ctrl+Y)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-group">
+      <button class="btn btn-sm" id="btnZoomOut" title="-">−</button>
+      <button class="btn btn-sm" id="btnZoomFit" style="min-width:52px;font-family:var(--font-mono)" title="Fit">100%</button>
+      <button class="btn btn-sm" id="btnZoomIn" title="+">+</button>
+
+      <div class="divider-v"></div>
+
+      <button class="btn" id="btnCompare">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+        <span data-i18n="compare">原图对比</span>
+      </button>
+
+      <button class="btn" id="btnCopyQuick" data-i18n-title="copyImgTitle" title="Copy PNG">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span data-i18n="copyImg">复制位图</span>
+      </button>
+
+      <button class="btn btn-ai" id="btnCopyAiQuick" data-i18n-title="copyAiTitle" title="Copy to AI">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span data-i18n="copyAi">复制到 AI</span>
+      </button>
+
+      <button class="btn btn-primary" id="btnOpenExport">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span data-i18n="exportBtn">保存 / 导出</span>
+      </button>
+
+      <div class="divider-v"></div>
+
+      <button class="btn btn-sm btn-ghost" id="btnLang" data-i18n-title="langTitle" title="Switch Language">EN</button>
+      <button class="btn btn-icon btn-ghost" id="btnTheme" data-i18n-title="themeTitle" title="Toggle Theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left Tool Rail -->
+    <aside class="tool-rail" id="toolRail">
+      <button class="tool-btn active" data-tool="select" data-i18n-title="toolSelect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+        <span class="shortcut-hint">V</span>
+      </button>
+      <button class="tool-btn" data-tool="pan" data-i18n-title="toolPan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        <span class="shortcut-hint">H</span>
+      </button>
+      <button class="tool-btn" data-tool="crop" data-i18n-title="toolCrop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+        <span class="shortcut-hint">C</span>
+      </button>
+
+      <div class="tool-sep"></div>
+
+      <button class="tool-btn" data-tool="marker" data-i18n-title="toolMarker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18"/><line x1="3" y1="6" x2="10" y2="6"/><line x1="3" y1="10" x2="8" y2="10"/><line x1="3" y1="14" x2="10" y2="14"/><line x1="3" y1="18" x2="8" y2="18"/><text x="12" y="15" font-size="9" fill="currentColor" stroke="none" font-weight="bold">kDa</text></svg>
+        <span class="shortcut-hint">M</span>
+      </button>
+      <button class="tool-btn" data-tool="lane" data-i18n-title="toolLane">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="4" x2="5" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="19" y1="4" x2="19" y2="20"/><line x1="3" y1="8" x2="21" y2="8"/></svg>
+        <span class="shortcut-hint">L</span>
+      </button>
+
+      <div class="tool-sep"></div>
+
+      <button class="tool-btn" data-tool="arrow" data-i18n-title="toolArrow">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="9 5 19 5 19 15"/></svg>
+        <span class="shortcut-hint">A</span>
+      </button>
+      <button class="tool-btn" data-tool="triangle" data-i18n-title="toolTriangle">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6,5 19,12 6,19"/></svg>
+        <span class="shortcut-hint">K</span>
+      </button>
+      <button class="tool-btn" data-tool="pointer" data-i18n-title="toolPointer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="13" y2="12"/><polyline points="9 8 13 12 9 16"/><text x="15" y="15" font-size="10" fill="currentColor" stroke="none" font-weight="bold">Ab</text></svg>
+        <span class="shortcut-hint">P</span>
+      </button>
+      <button class="tool-btn" data-tool="rect" data-i18n-title="toolRect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2"/></svg>
+        <span class="shortcut-hint">R</span>
+      </button>
+      <button class="tool-btn" data-tool="text" data-i18n-title="toolText">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        <span class="shortcut-hint">T</span>
+      </button>
+
+      <div class="tool-sep"></div>
+
+      <button class="tool-btn" data-tool="dens" data-i18n-title="toolDens">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M6 16c2-5 4-9 6-9s4 4 6 9"/></svg>
+        <span class="shortcut-hint">D</span>
+      </button>
+    </aside>
+
+    <!-- Center Canvas Area -->
+    <main class="canvas-area" id="canvasArea">
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="mainCanvas"></canvas>
+
+        <!-- Mode Context Banner -->
+        <div class="canvas-banner" id="modeBanner">
+          <span class="canvas-banner-text" id="modeBannerText"></span>
+          <button class="btn btn-sm btn-primary" id="btnBannerApply" style="display:none" data-i18n="applyCrop">应用裁剪</button>
+          <button class="btn btn-sm" id="btnBannerCancel" data-i18n="cancel">取消</button>
+        </div>
+
+        <!-- Empty Welcome Overlay -->
+        <div class="empty-state" id="emptyState">
+          <div class="empty-card">
+            <h2 data-i18n="emptyTitle">拖拽胶图到此处，或直接 Ctrl+V 粘贴</h2>
+            <p data-i18n="emptyDesc">支持 DNA 胶、SDS-PAGE、Western Blot 与荧光多通道合并拼图。原生支持 16-bit TIFF、PNG、JPG、WebP，支持导出可编辑 PDF/SVG 及一键复制到 Illustrator (AI) 分层编辑。</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" id="btnEmptyOpen" data-i18n="openLocal">选择本地胶图</button>
+              <button class="btn" id="btnEmptyPaste" data-i18n="pasteClipboard">从剪贴板粘贴</button>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px" data-i18n="orTryDemo">或立即加载内置示例胶图体验：</div>
+            <div class="demo-grid">
+              <div class="demo-card" data-demo="dna">
+                <div class="demo-badge" style="background:linear-gradient(135deg,#334155,#0f172a)">DNA</div>
+                <div>
+                  <div class="demo-card-title" data-i18n="demoDna">DNA 琼脂糖胶</div>
+                  <div class="demo-card-sub" data-i18n="demoDnaSub">DL2000 + PCR 产物</div>
+                </div>
+              </div>
+              <div class="demo-card" data-demo="protein">
+                <div class="demo-badge" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8)">SDS</div>
+                <div>
+                  <div class="demo-card-title" data-i18n="demoProtein">SDS-PAGE 蛋白胶</div>
+                  <div class="demo-card-sub" data-i18n="demoProteinSub">考马斯亮蓝 + 10-180 kDa</div>
+                </div>
+              </div>
+              <div class="demo-card" data-demo="wb">
+                <div class="demo-badge" style="background:linear-gradient(135deg,#64748b,#334155)">WB</div>
+                <div>
+                  <div class="demo-card-title" data-i18n="demoWb">Western Blot</div>
+                  <div class="demo-card-sub" data-i18n="demoWbSub">化学发光 + 条件矩阵</div>
+                </div>
+              </div>
+              <div class="demo-card" data-demo="multichannel">
+                <div class="demo-badge" style="background:linear-gradient(135deg,#22c55e,#ef4444)">FL</div>
+                <div>
+                  <div class="demo-card-title" data-i18n="demoMulti">双色荧光多通道拼图</div>
+                  <div class="demo-card-sub" data-i18n="demoMultiSub">绿色 + 红色通道 + 合并拼板</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Drag & Drop Overlay -->
+        <div class="drop-overlay" id="dropOverlay">
+          <h3 data-i18n="dropTitle">松开即可加载胶图</h3>
+          <p data-i18n="dropDesc">支持 8/16-bit TIFF、PNG、JPG、WebP 或 .geltool.json 工程文件</p>
+        </div>
+      </div>
+
+      <!-- Bottom Status Bar -->
+      <div class="statusbar">
+        <div class="status-group">
+          <span class="status-item" id="stImageInfo">—</span>
+          <span class="status-item" id="stCanvasDim" style="color:var(--text-muted)">—</span>
+          <span class="status-item" id="stCursorPos">X: — Y: —</span>
+          <span class="status-item" id="stPixelVal">I: —</span>
+          <span class="status-item" id="stEstSize" style="color:var(--teal);font-weight:600"></span>
+        </div>
+        <div class="status-group">
+          <span class="status-badge ok" id="stIntegrity" data-i18n="linearOk">线性合规</span>
+          <span class="status-item" id="stZoom">100%</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Inspector Panel -->
+    <aside class="inspector">
+      <div class="inspector-tabs">
+        <button class="tab-btn active" data-tab="adjust" data-i18n="tabAdjust">调节</button>
+        <button class="tab-btn" data-tab="channels" data-i18n="tabChannels">多通道</button>
+        <button class="tab-btn" data-tab="annotate" data-i18n="tabAnnotate">标记</button>
+        <button class="tab-btn" data-tab="analyze" data-i18n="tabAnalyze">定量</button>
+      </div>
+
+      <div class="inspector-body">
+        <!-- TAB 1: ADJUST -->
+        <div class="tab-pane active" id="pane-adjust">
+          <!-- Presets -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="presets">一键凝胶预设</span>
+            </div>
+            <div class="preset-grid" id="presetGrid">
+              <button class="preset-chip" data-preset="dna-dark"><span class="swatch-dot" style="background:#1e293b"></span><span data-i18n="presetDnaDark">DNA 深底亮带</span></button>
+              <button class="preset-chip" data-preset="dna-inv"><span class="swatch-dot" style="background:#f8fafc;border-color:#94a3b8"></span><span data-i18n="presetDnaInv">DNA 发表反色</span></button>
+              <button class="preset-chip" data-preset="coomassie"><span class="swatch-dot" style="background:#3b82f6"></span><span data-i18n="presetCoomassie">考马斯(红通道)</span></button>
+              <button class="preset-chip" data-preset="coomassie-color"><span class="swatch-dot" style="background:#60a5fa"></span><span data-i18n="presetCoomassieColor">考马斯原彩</span></button>
+              <button class="preset-chip" data-preset="wb"><span class="swatch-dot" style="background:#e2e8f0;border-color:#64748b"></span><span data-i18n="presetWb">Western Blot</span></button>
+              <button class="preset-chip" data-preset="sybr"><span class="swatch-dot" style="background:#22c55e"></span><span data-i18n="presetSybr">荧光绿 (SYBR)</span></button>
+              <button class="preset-chip" data-preset="etbr"><span class="swatch-dot" style="background:#f97316"></span><span data-i18n="presetEtbr">荧光橙 (EtBr)</span></button>
+              <button class="preset-chip" data-preset="fire"><span class="swatch-dot" style="background:linear-gradient(90deg,#1e1b4b,#dc2626,#fef08a)"></span><span data-i18n="presetFire">热图伪彩</span></button>
+            </div>
+          </div>
+
+          <!-- Histogram & Levels -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="levelsHist">直方图与色阶 (Levels)</span>
+              <div style="display:flex;gap:4px">
+                <button class="btn btn-sm" id="btnAutoLevels" data-i18n="autoLevels">自动色阶</button>
+                <button class="btn btn-sm" id="btnResetAdjust" data-i18n="reset">重置</button>
+              </div>
+            </div>
+            <div class="hist-wrap">
+              <canvas id="histCanvas" width="305" height="82"></canvas>
+            </div>
+            <div class="hist-legend">
+              <span id="histMinLbl">Min: 0%</span>
+              <span id="histGammaLbl">γ: 1.00</span>
+              <span id="histMaxLbl">Max: 100%</span>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="blackPt">黑场 (Min)</span>
+              <input type="range" id="slBlack" min="0" max="99" step="0.2" value="0">
+              <span class="ctrl-val" id="valBlack">0.0%</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="whitePt">白场 (Max)</span>
+              <input type="range" id="slWhite" min="1" max="100" step="0.2" value="100">
+              <span class="ctrl-val" id="valWhite">100%</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="gamma">伽马 (γ)</span>
+              <input type="range" id="slGamma" min="0.2" max="3.0" step="0.02" value="1.0">
+              <span class="ctrl-val" id="valGamma">1.00</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="brightness">亮度</span>
+              <input type="range" id="slBrightness" min="-100" max="100" step="1" value="0">
+              <span class="ctrl-val" id="valBrightness">0</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="contrast">对比度</span>
+              <input type="range" id="slContrast" min="-80" max="150" step="1" value="0">
+              <span class="ctrl-val" id="valContrast">0</span>
+            </div>
+
+            <div class="ctrl-row" style="margin-top:6px">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+                <input type="checkbox" id="chkInvert">
+                <span data-i18n="invert">反色 (Invert)</span>
+              </label>
+              <select id="selChannel" style="width:146px">
+                <option value="orig" data-i18n="chOrig">保留原色</option>
+                <option value="lum" data-i18n="chLum">灰度 (Luminance)</option>
+                <option value="r" data-i18n="chR">红通道 (增强考马斯蓝)</option>
+                <option value="g" data-i18n="chG">绿通道</option>
+                <option value="b" data-i18n="chB">蓝通道</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="lut">伪彩 LUT</span>
+              <select id="selLut" style="width:146px">
+                <option value="none" data-i18n="lutNone">无 / 灰度</option>
+                <option value="green" data-i18n="lutGreen">荧光绿 (SYBR)</option>
+                <option value="orange" data-i18n="lutOrange">荧光橙 (EtBr)</option>
+                <option value="red" data-i18n="lutRed">荧光红 (Cy5)</option>
+                <option value="cyan" data-i18n="lutCyan">青色 (Cyan)</option>
+                <option value="blue" data-i18n="lutBlue">蓝色 (Blue)</option>
+                <option value="fire" data-i18n="lutFire">热图 (Fire)</option>
+              </select>
+            </div>
+            <div class="integrity-box" id="gammaWarnBox" data-i18n="gammaWarn">
+              注意：Gamma ≠ 1.0 属于非线性调节，学术发表时请按期刊规范说明。
+            </div>
+          </div>
+
+          <!-- Background Flattening -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="bgFlatten">背景均一化 (去光照不均)</span>
+              <input type="checkbox" id="chkBgFlatten">
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="bgStrength">校正强度</span>
+              <input type="range" id="slBgStrength" min="0" max="100" step="1" value="65">
+              <span class="ctrl-val" id="valBgStrength">65%</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="bgRadius">平滑半径</span>
+              <input type="range" id="slBgRadius" min="15" max="120" step="5" value="55">
+              <span class="ctrl-val" id="valBgRadius">55px</span>
+            </div>
+          </div>
+
+          <!-- Geometry -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="geometry">旋转与裁剪</span>
+              <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);cursor:pointer">
+                <input type="checkbox" id="chkGrid">
+                <span data-i18n="showGrid">辅助线</span>
+              </label>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="fineRotate">微调旋转</span>
+              <input type="range" id="slRotate" min="-15" max="15" step="0.1" value="0">
+              <span class="ctrl-val" id="valRotate">0.0°</span>
+            </div>
+            <div class="grid-4" style="margin-bottom:7px">
+              <button class="btn btn-sm" id="btnRotCCW" title="-90°">↺ 90°</button>
+              <button class="btn btn-sm" id="btnRotCW" title="+90°">↻ 90°</button>
+              <button class="btn btn-sm" id="btnFlipH" data-i18n="flipH">⇄ 水平</button>
+              <button class="btn btn-sm" id="btnFlipV" data-i18n="flipV">⇅ 垂直</button>
+            </div>
+            <div class="grid-2">
+              <button class="btn btn-sm" id="btnEnterCrop" data-i18n="cropTool">框选裁剪</button>
+              <button class="btn btn-sm" id="btnResetCrop" data-i18n="resetCrop">恢复全图</button>
+            </div>
+          </div>
+
+          <!-- Canvas Size & Publication Layout (Auto-Fit + Manual Control!) -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="canvasLayout">画布尺寸与留白控制</span>
+              <span id="lblCanvasDim" style="font-family:var(--font-mono);font-size:11px;color:var(--teal)">—</span>
+            </div>
+
+            <div class="seg-group" id="canvasModeSeg" style="margin-bottom:8px">
+              <button class="seg-btn active" data-cmode="auto" data-i18n="canvasModeAuto">自动包围全部标记</button>
+              <button class="seg-btn" data-cmode="manual" data-i18n="canvasModeManual">手动指定留白</button>
+            </div>
+
+            <div id="autoPaddingRow">
+              <div class="ctrl-row">
+                <span class="ctrl-label" data-i18n="extraPadding">额外安全边距</span>
+                <input type="range" id="slExtraPad" min="0" max="160" step="2" value="16">
+                <span class="ctrl-val" id="valExtraPad">16px</span>
+              </div>
+            </div>
+
+            <div id="manualMarginsRow" style="display:none">
+              <div class="margin-grid">
+                <div class="margin-cell"><label data-i18n="marginTop">上留白</label><input type="number" id="numMarginT" min="0" max="800" step="5" value="70"></div>
+                <div class="margin-cell"><label data-i18n="marginBottom">下留白</label><input type="number" id="numMarginB" min="0" max="800" step="5" value="30"></div>
+                <div class="margin-cell"><label data-i18n="marginLeft">左留白</label><input type="number" id="numMarginL" min="0" max="800" step="5" value="95"></div>
+                <div class="margin-cell"><label data-i18n="marginRight">右留白</label><input type="number" id="numMarginR" min="0" max="800" step="5" value="95"></div>
+              </div>
+              <div class="grid-3" style="margin-top:6px">
+                <button class="btn btn-sm" id="btnPadExpand" data-i18n="padExpand">+30px 全扩</button>
+                <button class="btn btn-sm" id="btnPadShrink" data-i18n="padShrink">-20px 全缩</button>
+                <button class="btn btn-sm btn-primary" id="btnFitAllManual" data-i18n="fitAllCanvas">一键防裁切</button>
+              </div>
+            </div>
+
+            <div class="ctrl-row" style="margin-top:8px">
+              <span class="ctrl-label" data-i18n="bgColor">画布背景</span>
+              <div class="seg-group" id="bgModeSeg">
+                <button class="seg-btn active" data-bg="#ffffff" data-i18n="bgWhite">白色</button>
+                <button class="seg-btn" data-bg="#000000" data-i18n="bgBlack">黑色</button>
+                <button class="seg-btn" data-bg="transparent" data-i18n="bgTrans">透明</button>
+              </div>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="gelBorder">胶图边框</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <input type="range" id="slBorderWidth" min="0" max="4" step="0.5" value="1" style="width:82px">
+                <span class="ctrl-val" id="valBorderWidth" style="min-width:28px">1px</span>
+                <input type="color" id="clrBorder" value="#111111">
+              </div>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="fontFamily">标注字体</span>
+              <select id="selFont" style="width:162px">
+                <option value="Arial, Helvetica, sans-serif" data-i18n="fontArial">Arial / Helvetica (发表推荐)</option>
+                <option value="'Times New Roman', Times, serif" data-i18n="fontTimes">Times New Roman</option>
+                <option value="-apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" data-i18n="fontSys">系统无衬线 (中英兼顾)</option>
+                <option value="'Courier New', monospace" data-i18n="fontMono">等宽字体 (Courier)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MULTI-CHANNEL FLUORESCENCE COLLAGE -->
+        <div class="tab-pane" id="pane-channels">
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="mcTitle">荧光多通道合并与拼图</span>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
+                <input type="checkbox" id="chkMcEnabled">
+                <span style="font-size:11.5px;font-weight:600;color:var(--teal)" data-i18n="mcEnable">启用</span>
+              </label>
+            </div>
+            <div class="grid-2" style="margin-bottom:8px">
+              <button class="btn btn-sm btn-primary" id="btnAddChannel" data-i18n="mcAddChannel">+ 添加通道图像</button>
+              <button class="btn btn-sm" id="btnMcDemo" data-i18n="mcDemoBtn">载入双色示例</button>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="mcLayout">拼图排版</span>
+              <select id="selMcLayout" style="width:168px">
+                <option value="merge" data-i18n="mcModeMerge">仅叠加 (Merge)</option>
+                <option value="horizontal" data-i18n="mcModeHoriz">水平拼图 (横向并排)</option>
+                <option value="vertical" data-i18n="mcModeVert">垂直拼图 (纵向堆叠)</option>
+                <option value="grid" data-i18n="mcModeGrid">网格拼图 (2×2)</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="mcBlend">融合模式</span>
+              <select id="selMcBlend" style="width:168px">
+                <option value="screen" data-i18n="mcBlendScreen">荧光相加 (Screen/Add)</option>
+                <option value="max" data-i18n="mcBlendMax">最大值 (Max)</option>
+                <option value="multiply" data-i18n="mcBlendDark">正片叠底 (暗带叠加)</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="mcGap">面板间距</span>
+              <input type="range" id="slMcGap" min="0" max="60" step="2" value="18">
+              <span class="ctrl-val" id="valMcGap">18px</span>
+            </div>
+            <div class="ctrl-row">
+              <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer">
+                <input type="checkbox" id="chkMcShowMerge" checked>
+                <span data-i18n="mcShowMerge">包含 Merge 面板</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer">
+                <input type="checkbox" id="chkMcShowTitles" checked>
+                <span data-i18n="mcShowTitles">显示通道标题</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="channelListWrap"></div>
+        </div>
+
+        <!-- TAB 3: ANNOTATE -->
+        <div class="tab-pane" id="pane-annotate">
+          <!-- Lane Grid & Labels -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="lanesSection">泳道设置与标签</span>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
+                <input type="checkbox" id="chkLanesEnabled">
+                <span style="font-size:11.5px" data-i18n="showLaneNames">显示泳道名</span>
+              </label>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="laneCount">泳道数</span>
+              <input type="number" id="numLaneCount" min="1" max="32" value="8" style="width:62px">
+              <button class="btn btn-sm" id="btnResetLanePos" data-i18n="resetLanePos">均匀对齐</button>
+            </div>
+            <div id="lanesControls">
+              <div style="margin-bottom:6px">
+                <div class="ctrl-label" style="margin-bottom:3px" data-i18n="laneNamesBatch">批量泳道名 (逗号/Tab/换行分隔)</div>
+                <textarea id="txtLaneNames" rows="2" placeholder="M, 1, 2, 3, 4, 5, 6, NC"></textarea>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-label" data-i18n="lanePos">泳道名位置</span>
+                <select id="selLanePos" style="width:170px">
+                  <option value="belowMatrix" data-i18n="lanePosBelow">胶图上方 (矩阵下)</option>
+                  <option value="aboveMatrix" data-i18n="lanePosAbove">矩阵上方</option>
+                  <option value="bottom" data-i18n="lanePosBottom">胶图下方</option>
+                </select>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-label" data-i18n="labelAngle">角度</span>
+                <div class="seg-group" id="laneAngleSeg">
+                  <button class="seg-btn active" data-angle="0">0°</button>
+                  <button class="seg-btn" data-angle="-30">-30°</button>
+                  <button class="seg-btn" data-angle="-45">-45°</button>
+                  <button class="seg-btn" data-angle="-90">-90°</button>
+                </div>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-label" data-i18n="fontSize">字号</span>
+                <input type="range" id="slLaneFont" min="9" max="28" step="1" value="14">
+                <span class="ctrl-val" id="valLaneFont">14px</span>
+                <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
+                  <input type="checkbox" id="chkLaneBold" checked>
+                  <span data-i18n="bold">加粗</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Treatment Matrix (- / + / Blank) -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="matrixSection">实验处理矩阵 (− / + / 空)</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer">
+                  <input type="checkbox" id="chkMatrixEnabled">
+                  <span data-i18n="enable">启用</span>
+                </label>
+                <button class="btn btn-sm btn-primary" id="btnAddMatrixRow" data-i18n="addMatrixRow">+ 添加处理行</button>
+              </div>
+            </div>
+
+            <div class="mx-tpl-bar">
+              <button class="btn btn-sm" id="btnMxTpl2x2" data-i18n="mxTpl2x2">2×2 组合</button>
+              <button class="btn btn-sm" id="btnMxTplDose" data-i18n="mxTplDose">梯度模板</button>
+              <button class="btn btn-sm" id="btnMxClearM" data-i18n="mxTplClearM">清空第1道(M)</button>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="fontSize">字号</span>
+              <input type="range" id="slMxFont" min="9" max="24" step="1" value="13" style="max-width:78px">
+              <span class="ctrl-val" id="valMxFont" style="min-width:32px">13px</span>
+              <span class="ctrl-label" data-i18n="mxRowHeight">行高</span>
+              <input type="range" id="slMxRowH" min="16" max="36" step="1" value="22" style="max-width:74px">
+              <span class="ctrl-val" id="valMxRowH" style="min-width:32px">22px</span>
+            </div>
+
+            <div class="ctrl-row" style="margin-bottom:8px">
+              <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer">
+                <input type="checkbox" id="chkMxDivider" checked>
+                <span data-i18n="mxDivider">底部分隔线</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer">
+                <input type="checkbox" id="chkMxRowLines">
+                <span data-i18n="mxRowLines">行间细线</span>
+              </label>
+              <select id="selMxAlign" style="width:94px;padding:2px 4px;font-size:11px">
+                <option value="right" data-i18n="mxAlignRight">标题右对齐</option>
+                <option value="left" data-i18n="mxAlignLeft">标题左对齐</option>
+              </select>
+            </div>
+
+            <div id="matrixList"></div>
+            <div class="section-note" data-i18n="mxTip">左键点格子循环切换 − / + / 空；右键输入自定义内容（如 ++ / 10μM）；也可直接在画布上点击切换！</div>
+          </div>
+
+          <!-- Group Brackets -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="bracketsSection">分组括号 (Brackets)</span>
+              <button class="btn btn-sm" id="btnAddBracket" data-i18n="addBracket">+ 添加分组</button>
+            </div>
+            <div class="item-list" id="bracketList"></div>
+          </div>
+
+          <!-- Marker Rulers -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="markersSection">标准品 Marker 标尺</span>
+              <button class="btn btn-sm" id="btnAddMarker" data-i18n="addMarker">+ 添加 Marker</button>
+            </div>
+            <div id="markerTabs" style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap"></div>
+            <div id="markerEditor"></div>
+            <div class="section-note" data-i18n="markerTip">提示：可在画布上直接上下拖动 Marker 刻度线，绿色对齐线将贯穿整张胶图辅助精准对位。</div>
+          </div>
+
+          <!-- Selected Annotation Inspector -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="freeAnnoSection">自由标记与选中属性</span>
+              <button class="btn btn-sm btn-danger" id="btnClearAnno" data-i18n="clearAllAnno">清空</button>
+            </div>
+            <div id="annoInspector"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: ANALYZE -->
+        <div class="tab-pane" id="pane-analyze">
+          <!-- MW / bp Estimator -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="mwEstSection">分子量 / 片段大小估算</span>
+              <span id="mwR2Badge" style="font-family:var(--font-mono);font-size:11px;color:var(--teal)">—</span>
+            </div>
+            <div class="section-note" style="margin-bottom:8px" data-i18n="mwEstDesc">基于已校准的 Marker（≥2 条带）进行对数线性拟合。点击按钮后点击目标条带即可测量记录。</div>
+            <div class="grid-2" style="margin-bottom:8px">
+              <button class="btn btn-sm btn-primary" id="btnToggleMeasureBand" data-i18n="startMeasureBand">点击条带测大小</button>
+              <button class="btn btn-sm" id="btnClearMeasures" data-i18n="clearMeasures">清空记录</button>
+            </div>
+            <div id="mwTableWrap"></div>
+          </div>
+
+          <!-- Densitometry -->
+          <div class="section">
+            <div class="section-header">
+              <span class="section-title" data-i18n="densSection">条带灰度定量 (Densitometry)</span>
+            </div>
+            <div class="section-note" style="margin-bottom:8px" data-i18n="densDesc">使用左侧「定量框 (D)」工具在条带上拉框，自动扣除局部上下背景计算净灰度并归一化。</div>
+            <div class="grid-3" style="margin-bottom:8px">
+              <button class="btn btn-sm" id="btnCloneRoi" data-i18n="cloneNextLane">复制到下一道</button>
+              <button class="btn btn-sm" id="btnCopyCsv" data-i18n="copyCsv">复制 CSV</button>
+              <button class="btn btn-sm btn-danger" id="btnClearRois" data-i18n="clearRois">清空</button>
+            </div>
+            <div class="chart-box"><canvas id="profileCanvas" width="305" height="96"></canvas></div>
+            <div id="densTableWrap"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Export & Vector Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 data-i18n="exportTitle">保存与矢量导出</h3>
+        <button class="btn btn-icon btn-ghost" id="btnCloseExport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-format-grid" id="expFormatGrid">
+          <div class="fmt-card active" data-fmt="png">
+            <div class="fmt-card-ext">PNG</div>
+            <div class="fmt-card-tag" data-i18n="fmtPngTag">无损高清</div>
+          </div>
+          <div class="fmt-card" data-fmt="pdf">
+            <div class="fmt-card-ext">PDF</div>
+            <div class="fmt-card-tag" data-i18n="fmtPdfTag">可编辑矢量</div>
+          </div>
+          <div class="fmt-card" data-fmt="svg">
+            <div class="fmt-card-ext">SVG</div>
+            <div class="fmt-card-tag" data-i18n="fmtSvgTag">AI 分层矢量</div>
+          </div>
+          <div class="fmt-card" data-fmt="jpeg">
+            <div class="fmt-card-ext">JPG</div>
+            <div class="fmt-card-tag" data-i18n="fmtJpgTag">轻量分享</div>
+          </div>
+          <div class="fmt-card" data-fmt="webp">
+            <div class="fmt-card-ext">WebP</div>
+            <div class="fmt-card-tag" data-i18n="fmtWebpTag">网页高效</div>
+          </div>
+        </div>
+
+        <div class="ctrl-row" id="expScaleRow">
+          <span class="ctrl-label" data-i18n="exportScale">位图倍率</span>
+          <select id="expScale" style="width:230px">
+            <option value="1" data-i18n="scale1x">1× (屏幕原始分辨率)</option>
+            <option value="2" selected data-i18n="scale2x">2× (推荐 — 高清 300 DPI 级别)</option>
+            <option value="3" data-i18n="scale3x">3× (超清印刷 — 450 DPI 级别)</option>
+            <option value="4" data-i18n="scale4x">4× (期刊投稿 — 600 DPI 级别)</option>
+          </select>
+        </div>
+        <div class="ctrl-row" id="expQualityRow" style="display:none">
+          <span class="ctrl-label" data-i18n="exportQuality">压缩质量</span>
+          <input type="range" id="expQuality" min="60" max="100" value="95" style="max-width:175px">
+          <span class="ctrl-val" id="valExpQuality">95%</span>
+        </div>
+
+        <div class="ai-tip-box" data-i18n-html="aiTipHtml">
+          <strong>直接粘贴到 Adobe Illustrator / Figma / Inkscape：</strong>点击「复制矢量图层」，然后在 AI 中直接按 <code>Ctrl+V</code>，即可导入包含 <code>Gel_Images</code>、<code>Lane_Labels</code>、<code>Markers</code>、<code>Annotations</code> 等独立可编辑图层和文字的完整矢量图！
+        </div>
+
+        <div style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span class="ctrl-label" style="font-weight:600" data-i18n="exportLogTitle">处理参数日志 (Methods 记录)</span>
+            <button class="btn btn-sm" id="btnCopyLog" data-i18n="copyLog">复制参数日志</button>
+          </div>
+          <textarea id="txtProcessLog" rows="5" readonly style="font-family:var(--font-mono);font-size:11px"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnExportProject" data-i18n="saveProject">保存工程 (.geltool.json)</button>
+        <button class="btn" id="btnModalCopyImg" data-i18n="copyToClip">复制位图 (PPT/Word)</button>
+        <button class="btn btn-ai" id="btnModalCopyAi" data-i18n="copySvgToAi">复制矢量图层 (AI)</button>
+        <button class="btn btn-primary" id="btnModalDownload" data-i18n="downloadNow">保存文件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>
