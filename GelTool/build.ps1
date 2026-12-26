@@ -18,6 +18,7 @@ $jsFiles = @(
   'renderer.js',
   'pdfExporter.js',
   'exporter.js',
+  'updater.js',
   'app.js'
 )
 

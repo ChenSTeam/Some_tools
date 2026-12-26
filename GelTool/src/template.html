@@ -18,7 +18,7 @@
       <div class="brand">
         <div class="brand-logo">GT</div>
         <span class="brand-name" data-i18n="appName">GelTool</span>
-        <span class="brand-version" id="appVersionBadge">v1.0.0</span>
+        <button type="button" class="brand-version" id="appVersionBadge" data-i18n-title="updCheckTitle" title="点击检查更新">v1.0.0</button>
         <span class="brand-tag" data-i18n="appTag">通用胶图工坊</span>
       </div>
 
@@ -58,6 +58,11 @@
       </button>
       <button class="btn btn-icon" id="btnRedo" data-i18n-title="redo" title="重做 (Ctrl+Y)" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+      </button>
+      <button class="btn btn-sm" id="btnHistory" data-i18n-title="histBtnTitle" title="编辑历史面板 (Ctrl+H)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <span data-i18n="histTitle">历史</span>
+        <span class="hist-badge-cnt" id="historyBadgeCount">0</span>
       </button>
     </div>
 
@@ -168,6 +173,23 @@
           <button class="btn btn-sm" id="btnBannerCancel" data-i18n="cancel">取消</button>
         </div>
 
+        <!-- Photoshop-Style Floating History Panel -->
+        <div class="history-panel" id="historyPanel">
+          <div class="history-header">
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="history-title" data-i18n="histTitle">编辑历史</span>
+              <span class="history-meta" id="histCountMeta">0</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:3px">
+              <button class="btn btn-sm" id="btnHistUndo" data-i18n-title="undo" title="撤销" style="height:22px;padding:0 5px" disabled>↶</button>
+              <button class="btn btn-sm" id="btnHistRedo" data-i18n-title="redo" title="重做" style="height:22px;padding:0 5px" disabled>↷</button>
+              <button class="btn btn-sm" id="btnHistReset" data-i18n-title="histReset" title="回到初始状态" style="height:22px;padding:0 5px" disabled>⟲</button>
+              <button class="btn btn-sm btn-ghost" id="btnCloseHistory" style="height:22px;padding:0 5px">✕</button>
+            </div>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+
         <!-- Empty Welcome Overlay -->
         <div class="empty-state" id="emptyState">
           <div class="empty-card">
@@ -216,6 +238,10 @@
           <h3 data-i18n="dropTitle">松开即可加载胶图</h3>
           <p data-i18n="dropDesc">支持 8/16-bit TIFF、PNG、JPG、WebP 或 .geltool.json 工程文件</p>
         </div>
+
+        <!-- Interactive Canvas Scrollbars -->
+        <div class="canvas-scroll-x" id="scrollTrackX"><div class="canvas-scroll-thumb" id="scrollThumbX"></div></div>
+        <div class="canvas-scroll-y" id="scrollTrackY"><div class="canvas-scroll-thumb" id="scrollThumbY"></div></div>
       </div>
 
       <!-- Bottom Status Bar -->
@@ -542,6 +568,32 @@
                   <span data-i18n="bold">加粗</span>
                 </label>
               </div>
+              <div class="ctrl-row">
+                <span class="ctrl-label" data-i18n="laneAlignMode">水平对齐</span>
+                <div class="seg-group" id="laneAlignModeSeg" style="width:146px">
+                  <button class="seg-btn active" data-amode="single" data-i18n="laneAlignSingle">单个泳道</button>
+                  <button class="seg-btn" data-amode="all" data-i18n="laneAlignAll">总体平移</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
+                  <input type="checkbox" id="chkLaneGuides">
+                  <span data-i18n="laneShowGuides">对齐线</span>
+                </label>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-label" data-i18n="laneOverallCtrl">总体微调</span>
+                <div style="display:flex;gap:4px;flex:1">
+                  <button class="btn btn-sm" id="btnLaneShiftL" style="flex:1" data-i18n-title="laneShiftL" title="整体左移">◀</button>
+                  <button class="btn btn-sm" id="btnLaneShiftR" style="flex:1" data-i18n-title="laneShiftR" title="整体右移">▶</button>
+                  <button class="btn btn-sm" id="btnLaneSpanNarrow" style="flex:1" data-i18n-title="laneSpanNarrow" title="整体收窄间距">→←</button>
+                  <button class="btn btn-sm" id="btnLaneSpanWide" style="flex:1" data-i18n-title="laneSpanWide" title="整体加宽间距">←→</button>
+                </div>
+              </div>
+              <div class="ctrl-row" style="margin-bottom:4px">
+                <span class="ctrl-label" data-i18n="laneOffsetY">垂直偏移</span>
+                <input type="range" id="slLaneOffsetY" min="-80" max="80" step="1" value="0">
+                <span class="ctrl-val" id="valLaneOffsetY">0px</span>
+              </div>
+              <div class="section-note" style="margin:2px 0 0" data-i18n="laneDragTip">提示：在画布上左右拖动泳道名或对齐线即可精准对位（按住 Shift 拖动可临时整体平移；双击改名）。</div>
             </div>
           </div>
 
@@ -561,7 +613,6 @@
             <div class="mx-tpl-bar">
               <button class="btn btn-sm" id="btnMxTpl2x2" data-i18n="mxTpl2x2">2×2 组合</button>
               <button class="btn btn-sm" id="btnMxTplDose" data-i18n="mxTplDose">梯度模板</button>
-              <button class="btn btn-sm" id="btnMxClearM" data-i18n="mxTplClearM">清空第1道(M)</button>
             </div>
 
             <div class="ctrl-row">
@@ -571,6 +622,16 @@
               <span class="ctrl-label" data-i18n="mxRowHeight">行高</span>
               <input type="range" id="slMxRowH" min="16" max="36" step="1" value="22" style="max-width:74px">
               <span class="ctrl-val" id="valMxRowH" style="min-width:32px">22px</span>
+            </div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="mxOffsetY">上下偏移</span>
+              <input type="range" id="slMxOffsetY" min="-80" max="80" step="1" value="0" style="max-width:64px">
+              <span class="ctrl-val" id="valMxOffsetY" style="min-width:30px">0px</span>
+              <span class="ctrl-label" data-i18n="mxTitleOffsetX">标题X</span>
+              <input type="range" id="slMxTitleX" min="-80" max="80" step="1" value="0" style="max-width:64px">
+              <span class="ctrl-val" id="valMxTitleX" style="min-width:30px">0px</span>
+              <button class="btn btn-sm" id="btnResetMxPos" data-i18n-title="resetPos" title="重置位置" style="padding:0 5px">↺</button>
             </div>
 
             <div class="ctrl-row" style="margin-bottom:8px">
@@ -642,14 +703,74 @@
           <div class="section">
             <div class="section-header">
               <span class="section-title" data-i18n="densSection">条带灰度定量 (Densitometry)</span>
+              <button class="btn btn-sm btn-primary" id="btnAddDensGroup" data-i18n="densAddGroup">+ 新建条带组</button>
             </div>
-            <div class="section-note" style="margin-bottom:8px" data-i18n="densDesc">使用左侧「定量框 (D)」工具在条带上拉框，自动扣除局部上下背景计算净灰度并归一化。</div>
-            <div class="grid-3" style="margin-bottom:8px">
+            <div class="section-note" style="margin-bottom:8px" data-i18n="densDesc">支持多条带分组独立统计、内参归一化与多种减背景模式。按 D 键拉框定量，选中后可拖拽边框微调大小。</div>
+
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="densSource">定量源</span>
+              <select id="selDensSource" style="width:176px">
+                <option value="raw" data-i18n="densSrcRaw">原始线性灰度 (推荐)</option>
+                <option value="processed" data-i18n="densSrcProc">当前调节显示图</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="densBgMode">减背景方式</span>
+              <select id="selDensBgMode" style="width:176px">
+                <option value="localTB" data-i18n="densBgLocalTB">局部上下背景 (推荐)</option>
+                <option value="localRing" data-i18n="densBgLocalRing">局部四周环状背景</option>
+                <option value="manualRoi" data-i18n="densBgManual">手动空白背景框 (BG)</option>
+                <option value="baseline1D" data-i18n="densBgBaseline1D">1D 峰线性基线扣除</option>
+                <option value="none" data-i18n="densBgNone">不减背景 (原始灰度)</option>
+              </select>
+            </div>
+            <div class="ctrl-row" id="densBgPadRow">
+              <span class="ctrl-label" data-i18n="densBgPad">背景采样宽</span>
+              <input type="range" id="slDensBgPad" min="1" max="16" step="1" value="4">
+              <span class="ctrl-val" id="valDensBgPad">4px</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label" data-i18n="densPolarity">条带极性</span>
+              <select id="selDensPolarity" style="width:176px">
+                <option value="auto" data-i18n="densPolAuto">自动检测</option>
+                <option value="dark" data-i18n="densPolDark">白底暗带 (WB / 考马斯)</option>
+                <option value="bright" data-i18n="densPolBright">黑底亮带 (荧光 / EtBr)</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer">
+                <input type="checkbox" id="chkDensSplitBands" checked>
+                <span data-i18n="densSplitBands">单框多条带自动分峰 (Bio-Rad 模式)</span>
+              </label>
+            </div>
+            <div class="ctrl-row" id="densSensRow">
+              <span class="ctrl-label" data-i18n="densPeakSens">分峰灵敏度</span>
+              <input type="range" id="slDensSens" min="10" max="90" step="1" value="45">
+              <span class="ctrl-val" id="valDensSens">45%</span>
+            </div>
+
+            <div class="dens-bg-warn" id="densBgWarn" style="display:none" data-i18n="densBgMissingWarn">尚未框选手动背景区（当前暂按局部上下背景回退），请点击下方「框选背景」在空白处拉框。</div>
+
+            <div class="dens-group-bar" id="densGroupBar"></div>
+
+            <div class="grid-2" style="margin-bottom:6px">
+              <button class="btn btn-sm" id="btnDrawBgRoi" data-i18n="densDrawBgBtn">+ 框选背景 (BG)</button>
+              <button class="btn btn-sm" id="btnFillLanesRoi" data-i18n="densFillLanes">按泳道铺满本组</button>
+            </div>
+            <div class="grid-2" style="margin-bottom:6px">
+              <button class="btn btn-sm btn-primary" id="btnOpenDensTable" data-i18n="densOpenTable">展开完整数据表</button>
               <button class="btn btn-sm" id="btnCloneRoi" data-i18n="cloneNextLane">复制到下一道</button>
+            </div>
+            <div class="grid-2" style="margin-bottom:8px">
               <button class="btn btn-sm" id="btnCopyCsv" data-i18n="copyCsv">复制 CSV</button>
               <button class="btn btn-sm btn-danger" id="btnClearRois" data-i18n="clearRois">清空</button>
             </div>
-            <div class="chart-box"><canvas id="profileCanvas" width="305" height="96"></canvas></div>
+
+            <div class="seg-group" id="densChartSeg" style="margin-bottom:6px">
+              <button class="seg-btn active" data-cmode="profile" data-i18n="densChartProfile">1D 轮廓与分峰</button>
+              <button class="seg-btn" data-cmode="bars" data-i18n="densChartBars">组内对比柱图</button>
+            </div>
+            <div class="chart-box"><canvas id="profileCanvas" width="305" height="106"></canvas></div>
             <div id="densTableWrap"></div>
           </div>
         </div>
@@ -720,6 +841,52 @@
         <button class="btn" id="btnModalCopyImg" data-i18n="copyToClip">复制位图 (PPT/Word)</button>
         <button class="btn btn-ai" id="btnModalCopyAi" data-i18n="copySvgToAi">复制矢量图层 (AI)</button>
         <button class="btn btn-primary" id="btnModalDownload" data-i18n="downloadNow">保存文件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update Check Modal (GitHub ChenSTeam/Some_tools) -->
+  <div class="modal-backdrop" id="updateModal">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h3 data-i18n="updModalTitle">版本与自动更新</h3>
+        <button class="btn btn-icon btn-ghost" id="btnCloseUpdate">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="upd-ver-grid">
+          <div class="upd-ver-card">
+            <div class="upd-ver-label" data-i18n="updCurLabel">当前版本</div>
+            <div class="upd-ver-num" id="updCurVer">v1.0.0</div>
+          </div>
+          <div class="upd-ver-card">
+            <div class="upd-ver-label" data-i18n="updLatestLabel">GitHub 最新版</div>
+            <div class="upd-ver-num" id="updRemoteVer">—</div>
+          </div>
+        </div>
+        <div class="upd-status" id="updStatusBadge"></div>
+        <div class="upd-notes" id="updNotesBox" style="display:none"></div>
+        <div class="upd-meta" id="updReleaseMeta"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnUpdOpenRepo" data-i18n="updOpenRepo">GitHub 仓库</button>
+        <button class="btn" id="btnUpdSkip" style="display:none" data-i18n="updSkipBtn">忽略此版本</button>
+        <button class="btn" id="btnUpdCheckNow" data-i18n="updCheckNow">重新检查</button>
+        <button class="btn btn-primary" id="btnUpdDownload" style="display:none" data-i18n="updDownloadBtn">下载新版 HTML</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bio-Rad Style Full Band Analysis Data Table Modal -->
+  <div class="modal-backdrop" id="densTableModal">
+    <div class="modal" style="max-width:860px;width:94vw">
+      <div class="modal-header">
+        <h3 data-i18n="densModalTitle">条带定量详细数据表 (Bio-Rad 格式)</h3>
+        <button class="btn btn-icon btn-ghost" id="btnCloseDensModal">✕</button>
+      </div>
+      <div class="modal-body" id="densModalBody"></div>
+      <div class="modal-footer">
+        <button class="btn" id="btnDensModalCsv" data-i18n="copyCsv">复制 CSV</button>
+        <button class="btn btn-primary" id="btnDensModalTsv" data-i18n="densCopyExcel">复制到 Excel (TSV)</button>
       </div>
     </div>
   </div>

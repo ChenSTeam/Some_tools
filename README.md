@@ -23,6 +23,7 @@ A collection of lightweight, **pure client-side, single-file, zero-dependency** 
 ```text
 Some_tools/
 ├── README.md                 # Repository overview & tool directory (this file)
+├── versions.json             # Static update manifest read by all tools for silent update checks
 ├── GelTool/                  # Universal gel & multi-channel fluorescence tool
 │   ├── GelTool.html          # Standalone single-file web app (double-click ready)
 │   ├── README.md             # Detailed bilingual documentation & changelog
@@ -41,7 +42,7 @@ Some_tools/
    - Push this repository to GitHub.
    - Go to **Settings → Pages** → **Deploy from a branch** → select `main` and `/ (root)`.
    - Access and share each tool directly via its URL, e.g.:
-     `https://<username>.github.io/Some_tools/GelTool/GelTool.html`
+     `https://chensteam.github.io/Some_tools/GelTool/GelTool.html`
 
 ### Credits & Contributions
 
@@ -67,6 +68,7 @@ Some_tools/
 ```text
 Some_tools/
 ├── README.md                 # 总体说明与工具目录（本文件）
+├── versions.json             # 静态版本清单（供各工具本地静默检查更新）
 ├── GelTool/                  # 通用胶图与多通道荧光处理工具
 │   ├── GelTool.html          # 单文件独立网页版（可直接双击打开）
 │   ├── README.md             # 中英双语详细文档与版本记录
@@ -85,7 +87,7 @@ Some_tools/
    - 将本仓库推送至 GitHub。
    - 在仓库 **Settings → Pages** 中选择 `Deploy from a branch`，分支选 `main`、目录选 `/ (root)` 并保存。
    - 部署后即可通过对应链接直接访问并分享给他人，例如：
-     `https://<你的用户名>.github.io/Some_tools/GelTool/GelTool.html`
+     `https://chensteam.github.io/Some_tools/GelTool/GelTool.html`
 
 ### 贡献与致谢
 

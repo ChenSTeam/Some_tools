@@ -1,0 +1,18 @@
+{
+  "repo": "ChenSTeam/Some_tools",
+  "updatedAt": "2026-12-27",
+  "tools": {
+    "GelTool": {
+      "version": "1.0.0",
+      "releasedAt": "2026-12-27",
+      "downloadUrl": "https://raw.githubusercontent.com/ChenSTeam/Some_tools/main/GelTool/GelTool.html",
+      "cdnDownloadUrl": "https://cdn.jsdelivr.net/gh/ChenSTeam/Some_tools@main/GelTool/GelTool.html",
+      "pageUrl": "https://github.com/ChenSTeam/Some_tools/blob/main/GelTool/GelTool.html",
+      "repoUrl": "https://github.com/ChenSTeam/Some_tools",
+      "notes": {
+        "zh": "首个正式版本：支持 16-bit TIFF、荧光多通道拼图、防裁切画布、交互式 −/+/空 处理矩阵、全标签画布拖动、多条带分组灰度定量与 5 种减背景模式、裁剪锁定 Marker 坐标、PS 风格编辑历史、矢量 PDF/SVG 导出及复制到 AI。",
+        "en": "Initial release: 16-bit TIFF decoding, multi-channel fluorescence collage, auto-fit unclipped canvas, interactive −/+/blank treatment matrix, direct canvas label dragging, multi-group densitometry with 5 background modes, crop-locked Marker coordinates, PS-style edit history, editable vector PDF/SVG export, and Copy-to-AI."
+      }
+    }
+  }
+}

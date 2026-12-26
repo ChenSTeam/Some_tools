@@ -50,11 +50,14 @@ const ImagePipeline = (() => {
 
   let processedGray = null;
   let processedGrayW = 0, processedGrayH = 0;
+  let rawGray = null;
+  let rawGrayW = 0, rawGrayH = 0;
 
   function setSource(imgObj) {
     source = imgObj;
     bgCache = { key: '', r: null, g: null, b: null };
     processedGray = null;
+    rawGray = null;
 
     rawCanvas.width = source.width;
     rawCanvas.height = source.height;
@@ -260,6 +263,7 @@ const ImagePipeline = (() => {
     }
 
     processedGray = null;
+    rawGray = null;
   }
 
   function buildMultiChannelPanels(mcState, adjust) {
@@ -428,6 +432,22 @@ const ImagePipeline = (() => {
     return { data: processedGray, width: w, height: h };
   }
 
+  function getRawGray() {
+    if (rawGray && rawGrayW === rawCroppedCanvas.width && rawGrayH === rawCroppedCanvas.height) {
+      return { data: rawGray, width: rawGrayW, height: rawGrayH };
+    }
+    const w = rawCroppedCanvas.width, h = rawCroppedCanvas.height;
+    if (!w || !h) return getProcessedGray();
+    const ctx = rawCroppedCanvas.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, w, h).data;
+    rawGray = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      rawGray[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+    }
+    rawGrayW = w; rawGrayH = h;
+    return { data: rawGray, width: w, height: h };
+  }
+
   function sampleIntensityAt(normX, normY) {
     const pg = getProcessedGray();
     if (!pg) return null;
@@ -463,7 +483,7 @@ const ImagePipeline = (() => {
 
   return {
     setSource, getSource, getHistogram, computeAutoLevels,
-    process, getCanvases, getProcessedGray, sampleIntensityAt,
+    process, getCanvases, getProcessedGray, getRawGray, sampleIntensityAt,
     setChannelSource, getChannelSource, removeChannelSource, clearChannelSources,
     getMcPanels, serializeChannelSources
   };

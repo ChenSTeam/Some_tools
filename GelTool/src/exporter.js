@@ -122,11 +122,12 @@ const GelExporter = (() => {
 
     // Layer 4: Multi-Channel Panel Titles
     if (block.showTitles) {
+      const mcOffY = state.multichannel?.titleOffsetY || 0;
       parts.push(`  <g id="Channel_Titles" font-family="${svgFont}" font-size="${block.titleFs}" font-weight="bold">`);
       for (const p of block.rects) {
         if (!p.title || p.titleY === null) continue;
         const cx = (gelX + p.rx + p.rw / 2).toFixed(1);
-        const ty = (gelY + p.titleY).toFixed(1);
+        const ty = (gelY + p.titleY + mcOffY).toFixed(1);
         const col = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
         parts.push(`    <text x="${cx}" y="${ty}" fill="${escXml(col)}" text-anchor="middle">${escXml(p.title)}</text>`);
       }
@@ -143,19 +144,23 @@ const GelExporter = (() => {
       const fs = state.lanes.fontSize || 14;
       const fw = state.lanes.bold ? 'bold' : 'normal';
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
+      const laneOffY = state.lanes.offsetY || 0;
+      const perOff = state.lanes.labelOffsets || {};
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = isBottom ? (gelY + gelH + 10 + fs * 0.85) : topCursorY;
+      const baseY = (isBottom ? (gelY + gelH + 10 + fs * 0.85) : topCursorY) + laneOffY;
       let maxH = fs + 6;
       parts.push(`  <g id="Lane_Labels" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}" fill="${escXml(defaultTextColor)}">`);
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
           const lbl = state.lanes.labels[i] ?? '';
           if (!lbl) continue;
-          const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
+          const po = perOff[i] || { dx: 0, dy: 0 };
+          const lx = (gelX + tp.rx + laneXs[i] * tp.rw + (po.dx || 0)).toFixed(1);
+          const ly = (baseY + (po.dy || 0)).toFixed(1);
           if (ang === 0) {
-            parts.push(`    <text x="${lx}" y="${baseY.toFixed(1)}" text-anchor="middle">${escXml(lbl)}</text>`);
+            parts.push(`    <text x="${lx}" y="${ly}" text-anchor="middle">${escXml(lbl)}</text>`);
           } else {
-            parts.push(`    <text x="0" y="0" dy="0.35em" transform="translate(${lx},${baseY.toFixed(1)}) rotate(${ang})" text-anchor="start">${escXml(lbl)}</text>`);
+            parts.push(`    <text x="0" y="0" dy="0.35em" transform="translate(${lx},${ly}) rotate(${ang})" text-anchor="start">${escXml(lbl)}</text>`);
             const tw = GelRenderer.measureTextW(lbl, `${state.lanes.bold ? 'bold ' : ''}${fs}px ${fontFam}`);
             const hU = Math.abs(Math.sin((ang * Math.PI) / 180)) * tw + fs * 0.8;
             if (hU > maxH) maxH = hU;
@@ -170,23 +175,26 @@ const GelExporter = (() => {
       if (!hasMatrix) return;
       const mfs = state.matrix.fontSize || 13;
       const rh = state.matrix.rowHeight || 22;
+      const mxOffY = state.matrix.offsetY || 0;
+      const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const rows = state.matrix.rows;
       const titleAlign = state.matrix.titleAlign || 'right';
       const maxTitleW = Math.max(24, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
-      const titleLeftX = gelX - 12 - maxTitleW;
+      const titleAnchorRight = gelX - 12 + mxTitleOffX;
+      const titleLeftX = titleAnchorRight - maxTitleW;
 
       parts.push(`  <g id="Condition_Matrix" font-family="${svgFont}" font-size="${mfs}" fill="${escXml(defaultTextColor)}">`);
       if (state.matrix.showDivider) {
-        parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + 1).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + 1).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="1"/>`);
+        parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + 1 + mxOffY).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + 1 + mxOffY).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="1"/>`);
         topCursorY -= 4;
       }
       for (let ri = rows.length - 1; ri >= 0; ri--) {
         const row = rows[ri];
-        const ry = (topCursorY - rh / 2).toFixed(1);
+        const ry = (topCursorY - rh / 2 + mxOffY).toFixed(1);
         if (state.matrix.showRowLines && ri < rows.length - 1) {
-          parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${topCursorY.toFixed(1)}" x2="${gelX + gelW}" y2="${topCursorY.toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.8"/>`);
+          parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + mxOffY).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + mxOffY).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.8"/>`);
         }
-        const tx = titleAlign === 'left' ? titleLeftX.toFixed(1) : (gelX - 12).toFixed(1);
+        const tx = titleAlign === 'left' ? titleLeftX.toFixed(1) : titleAnchorRight.toFixed(1);
         const anchor = titleAlign === 'left' ? 'start' : 'end';
         parts.push(`    <text x="${tx}" y="${ry}" dy="0.35em" text-anchor="${anchor}" font-weight="bold">${escXml(row.title || '')}</text>`);
         for (const tp of topPanels) {
@@ -218,9 +226,11 @@ const GelExporter = (() => {
         for (const br of state.brackets) {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
-          const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf;
-          const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf;
-          const by = topCursorY - (br.rowLevel || 0) * 28;
+          const bxOff = br.offsetX || 0;
+          const byOff = br.offsetY || 0;
+          const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
+          const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
+          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
           const col = escXml(br.color || defaultTextColor);
           const fs = br.fontSize || 12;
           parts.push(`    <path d="M ${x0.toFixed(1)} ${(by + 5).toFixed(1)} L ${x0.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${(by + 5).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.6"/>`);
@@ -234,7 +244,8 @@ const GelExporter = (() => {
     const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
     for (const mk of state.markers) {
       const isRight = mk.side === 'right';
-      const edgeX = isRight ? (gelX + gelW) : gelX;
+      const sign = isRight ? 1 : -1;
+      const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
       const tickLen = mk.tickLength || 7;
       const fs = mk.fontSize || 13;
       const col = escXml(mk.color || defaultTextColor);
@@ -242,16 +253,18 @@ const GelExporter = (() => {
       const layerName = isRight ? 'Markers_Right' : 'Markers_Left';
       parts.push(`  <g id="${layerName}_${escXml(mk.id)}" font-family="${svgFont}" font-size="${fs}" font-weight="bold">`);
       if (mk.showUnitHeader && mk.unit) {
-        const ux = isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5;
-        parts.push(`    <text x="${ux}" y="${gelY + markerPanels[0].ry - 6}" fill="${col}" text-anchor="${anchor}">(${escXml(mk.unit)})</text>`);
+        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
+        const uy = gelY + markerPanels[0].ry - 6 + (mk.unitOffsetY || 0);
+        parts.push(`    <text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" fill="${col}" text-anchor="${anchor}">(${escXml(mk.unit)})</text>`);
       }
       for (const mp of markerPanels) {
         for (const b of mk.bands) {
+          if (b.y < -0.005 || b.y > 1.005) continue;
           const by = (gelY + mp.ry + b.y * mp.rh).toFixed(1);
           const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
           const lx = isRight ? tx + 5 : tx - 5;
-          parts.push(`    <line x1="${edgeX}" y1="${by}" x2="${tx}" y2="${by}" stroke="${col}" stroke-width="1.5"/>`);
-          parts.push(`    <text x="${lx}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
+          parts.push(`    <line x1="${edgeX.toFixed(1)}" y1="${by}" x2="${tx.toFixed(1)}" y2="${by}" stroke="${col}" stroke-width="1.5"/>`);
+          parts.push(`    <text x="${lx.toFixed(1)}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
         }
       }
       parts.push(`  </g>`);
@@ -286,17 +299,18 @@ const GelExporter = (() => {
           else pts = `${x1},${y1 - sz} ${x1 - sz * 0.7},${y1 + sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
           parts.push(`    <polygon id="Tri_${escXml(an.id)}" points="${pts}" fill="${col}"/>`);
         } else if (an.type === 'pointer') {
-          const onRight = x2 >= x1;
-          const tipX = onRight ? Math.min(x1, x2) : Math.max(x1, x2);
-          const tailX = onRight ? Math.max(x2, gelX + gelW + 14) : Math.min(x2, gelX - 14);
-          const hs = 5 + sw, sign = onRight ? 1 : -1;
+          const pg = GelRenderer.resolvePointerGeom(an, gelX, gelY, gelW, gelH);
+          const ang = Math.atan2(pg.tipY - pg.tailY, pg.tipX - pg.tailX);
+          const hs = 6 + sw * 1.4;
+          const p1x = pg.tipX - hs * Math.cos(ang - 0.48), p1y = pg.tipY - hs * Math.sin(ang - 0.48);
+          const p2x = pg.tipX - hs * Math.cos(ang + 0.48), p2y = pg.tipY - hs * Math.sin(ang + 0.48);
           const fs = an.fontSize || 13, fw = an.bold ? 'bold' : 'normal';
-          const anchor = onRight ? 'start' : 'end';
-          const tx = tailX + (onRight ? 6 : -6);
+          const anchor = pg.onRight ? 'start' : 'end';
+          const tx = pg.tailX + (pg.onRight ? 6 : -6);
           parts.push(`    <g id="Pointer_${escXml(an.id)}">`);
-          parts.push(`      <line x1="${tailX.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${tipX.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${col}" stroke-width="${sw}"/>`);
-          parts.push(`      <polygon points="${tipX.toFixed(1)},${y1.toFixed(1)} ${(tipX + sign * hs).toFixed(1)},${(y1 - hs * 0.6).toFixed(1)} ${(tipX + sign * hs).toFixed(1)},${(y1 + hs * 0.6).toFixed(1)}" fill="${col}"/>`);
-          parts.push(`      <text x="${tx.toFixed(1)}" y="${y1.toFixed(1)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
+          parts.push(`      <line x1="${pg.tailX.toFixed(1)}" y1="${pg.tailY.toFixed(1)}" x2="${pg.tipX.toFixed(1)}" y2="${pg.tipY.toFixed(1)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`      <polygon points="${pg.tipX.toFixed(1)},${pg.tipY.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${col}"/>`);
+          parts.push(`      <text x="${tx.toFixed(1)}" y="${pg.tailY.toFixed(1)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
           parts.push(`    </g>`);
         } else if (an.type === 'rect') {
           parts.push(`    <rect id="Rect_${escXml(an.id)}" x="${Math.min(x1, x2).toFixed(1)}" y="${Math.min(y1, y2).toFixed(1)}" width="${Math.abs(x2 - x1).toFixed(1)}" height="${Math.abs(y2 - y1).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"${dash}/>`);
