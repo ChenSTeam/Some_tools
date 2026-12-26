@@ -10,7 +10,7 @@
 
 **GelTool** is a **pure client-side, single-file, zero-dependency** web studio for processing and annotating electrophoresis gel images — designed for **DNA agarose gels (EtBr / GelRed / SYBR)**, **SDS-PAGE protein gels (Coomassie / Silver)**, **Western blots (ECL chemiluminescence)**, and **multi-channel fluorescence merge & collages**.
 
-Everything runs 100% locally inside your browser with zero data upload. Double-click `index.html` offline or host it on GitHub Pages. The UI supports clean one-click **English / 中文** switching and **Dark / Light** themes.
+Everything runs 100% locally inside your browser with zero data upload. Double-click `GelTool.html` offline or host it on GitHub Pages. The UI supports clean one-click **English / 中文** switching and **Dark / Light** themes.
 
 ### Key Features
 
@@ -54,13 +54,17 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ### Changelog
 - **`v1.0.0`**: Initial release with non-destructive 16-bit TIFF gel processing, multi-channel fluorescence collage, auto-fit/manual canvas sizing, interactive `− / + / blank` treatment matrix, MW/bp estimator, densitometry, editable vector PDF/SVG export, Copy-to-AI, and bilingual EN/ZH UI.
 
+### Credits & Contributions
+- **Requirements & Lab Workflow Design**: Repository Author
+- **Architecture, Implementation (16-bit TIFF decoder, multi-channel engine, vector PDF/SVG exporter, UI) & Documentation**: Co-developed with **Antigravity** (Google DeepMind)
+
 ---
 
 ## 中文
 
 **GelTool** 是一款面向生命科学实验人员的**纯前端、单文件、零依赖**通用胶图处理与学术发表排版工坊，适用于 **DNA 琼脂糖胶 (EtBr / GelRed / SYBR)**、**SDS-PAGE 蛋白胶 (考马斯亮蓝 / 银染)**、**Western Blot (ECL 化学发光)** 以及 **多通道荧光凝胶/印迹合并与拼图**。
 
-所有计算 100% 在本地浏览器内存完成，**绝不上传任何实验图像**。可直接双击 `index.html` 离线使用，或托管在 GitHub Pages 在线分享；界面支持一键切换纯**中文 / English** 与**深色 / 浅色**主题。
+所有计算 100% 在本地浏览器内存完成，**绝不上传任何实验图像**。可直接双击 `GelTool.html` 离线使用，或托管在 GitHub Pages 在线分享；界面支持一键切换纯**中文 / English** 与**深色 / 浅色**主题。
 
 ### 核心功能
 
@@ -84,9 +88,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 ```text
 GelTool/
-├── index.html          # 单文件独立网页版（直接双击打开，或托管至 GitHub Pages）
+├── GelTool.html        # 单文件独立网页版（直接双击打开，或托管至 GitHub Pages）
 ├── README.md           # 中英双语说明文档
-├── build.ps1           # 打包脚本（合并 src/ 为单文件 index.html）
+├── build.ps1           # 打包脚本（合并 src/ 为单文件 GelTool.html）
 └── src/                # 模块化源码
 ```
 
@@ -97,3 +101,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 ### 版本记录
 - **`v1.0.0`**：首个完整版本，涵盖 16-bit TIFF 解码、非破坏性胶图调节、荧光多通道合并与拼图、自动防裁切/手动画布控制、交互式 `− / + / 空` 实验处理矩阵、Marker 标尺与分子量估算、灰度定量、可编辑矢量 PDF/SVG 导出、一键复制到 AI 分层编辑及中英双语界面切换。
+
+### 贡献与致谢
+- **需求提出、实验场景设计与功能规划**：仓库作者
+- **系统架构、核心代码实现（16-bit TIFF 解码、多通道拼图、纯 JS 矢量 PDF/SVG 导出、交互界面）与文档撰写**：由 **Antigravity**（Google DeepMind）协作完成

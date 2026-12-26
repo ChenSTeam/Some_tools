@@ -1800,8 +1800,8 @@ function applyI18n() {
 
 
 // ===== tiff.js =====
-// Pure JavaScript 8-bit / 16-bit / 32-bit TIFF Decoder
-// Supports Uncompressed (1), PackBits (32773), Deflate (8/32946), Predictor 2, Strips & Tiles
+// Pure JavaScript 8/16/32-bit TIFF Decoder (Uncompressed, PackBits, Deflate, Predictor 2, Strips & Tiles)
+// 纯 JS 8/16/32-bit TIFF 解码器（支持无压缩、PackBits、Deflate、水平预测与条带/瓦片存储）
 
 const TiffDecoder = (() => {
   async function inflateBytes(bytes) {
@@ -2047,7 +2047,8 @@ const TiffDecoder = (() => {
 
 
 // ===== demoGels.js =====
-// Built-in Synthetic Realistic Lab Gels (DNA Agarose, SDS-PAGE Coomassie, Western Blot ECL, Dual-Color Fluorescence)
+// Built-in Synthetic Lab Gels (DNA Agarose, SDS-PAGE Coomassie, Western Blot ECL, Dual-Color Fluorescence)
+// 内置合成示例胶图生成器（DNA 琼脂糖胶、SDS-PAGE 考马斯亮蓝、Western Blot、双色荧光多通道拼图）
 
 const DemoGels = (() => {
   function mulberry32(seed) {
@@ -2446,6 +2447,7 @@ const DemoGels = (() => {
 
 // ===== imagePipeline.js =====
 // Non-Destructive Scientific Image Processing & Multi-Channel Fluorescence Engine
+// 非破坏性科学图像处理与多通道荧光融合引擎（保留原始位深、背景均一化、色阶/LUT 与多通道拼图）
 
 const ImagePipeline = (() => {
   function makeLut(stops) {
@@ -3132,9 +3134,8 @@ function formatMatrixCell(val) {
 
 
 // ===== analysis.js =====
-// Scientific Analysis Module:
-// 1. Molecular Weight / Fragment Size Estimation (Piecewise Log-Linear + Global Regression R²)
-// 2. Band Densitometry (Local Top/Bottom Background Subtraction, Net Integrated Density, Relative Ratio)
+// Scientific Analysis: Piecewise Log-Linear Band Size Estimator (bp/kDa) & Band Densitometry
+// 科学定量分析模块：分段对数线性分子量/片段大小估算（含 R²）与局部背景扣除灰度定量
 
 const GelAnalysis = (() => {
   function getCalibration(markers) {
@@ -3330,7 +3331,8 @@ const GelAnalysis = (() => {
 
 
 // ===== renderer.js =====
-// Unified High-DPI Figure Layout (Multi-Channel Collage + Exact Auto-Fit Bounding Box) & Canvas2D Renderer
+// Unified Figure Layout (Multi-Channel Collage + Exact Auto-Fit Bounding Box) & Canvas2D Renderer
+// 统一排版布局引擎（多通道拼图、精确防裁切画布计算、处理矩阵与 Canvas2D 高清渲染）
 
 const GelRenderer = (() => {
   const _mCvs = document.createElement('canvas');
@@ -3840,6 +3842,7 @@ const GelRenderer = (() => {
       const maxTitleW = Math.max(24, ...rows.map(r => ctx.measureText(r.title || '').width));
       const titleLeftX = gelX - 12 - maxTitleW;
 
+      // Optional bottom horizontal rule separating treatment matrix from gel/lanes
       if (state.matrix.showDivider) {
         ctx.strokeStyle = defaultTextColor;
         ctx.globalAlpha = 0.45;
@@ -3859,6 +3862,7 @@ const GelRenderer = (() => {
         const row = rows[ri];
         const ry = topCursorY - rh / 2;
 
+        // Subtle row separator line
         if (state.matrix.showRowLines && ri < rows.length - 1) {
           ctx.save();
           ctx.strokeStyle = defaultTextColor;
@@ -3871,6 +3875,7 @@ const GelRenderer = (() => {
           ctx.restore();
         }
 
+        // Row treatment label on the left
         ctx.font = `bold ${mfs}px ${fontFam}`;
         if (titleAlign === 'left') {
           ctx.textAlign = 'left';
@@ -3880,6 +3885,7 @@ const GelRenderer = (() => {
           ctx.fillText(row.title || '', gelX - 12, ry);
         }
 
+        // Per-lane values (-, +, blank, or custom)
         ctx.textAlign = 'center';
         for (const tp of topPanels) {
           const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
@@ -3889,6 +3895,7 @@ const GelRenderer = (() => {
             const rawVal = (row.values && row.values[i] !== undefined) ? row.values[i] : '';
             const disp = formatMatrixCell(rawVal);
 
+            // Store clickable hitbox for direct canvas toggle!
             if (!isExport && tp === topPanels[0]) {
               layout.matrixHitBoxes.push({ rowIdx: ri, laneIdx: i, x: lx - cellW / 2, y: ry - rh / 2, w: cellW, h: rh });
             }
@@ -4115,9 +4122,8 @@ const GelRenderer = (() => {
 
 
 // ===== pdfExporter.js =====
-// Pure JavaScript Editable Vector PDF 1.4 Generator (Zero External Dependencies)
-// Embeds lossless FlateDecode RGB gel images + native editable vector paths & vector text
-// Supports WinAnsi (Helvetica/Times/Courier) AND CJK/Chinese (CIDFontType0 STSong-Light UniGB-UTF16-H)
+// Pure JavaScript Editable Vector PDF 1.4 Generator (Lossless FlateDecode Images + Editable Latin/CJK Vector Text)
+// 纯 JS 零依赖可编辑矢量 PDF 1.4 生成器（无损内嵌胶图 + 可编辑英文/中文矢量文字与矢量路径）
 
 const VectorPdfWriter = (() => {
   function hexToPdfRgb(hex) {
@@ -4521,7 +4527,8 @@ const VectorPdfWriter = (() => {
 
 
 // ===== exporter.js =====
-// Multi-Format Export Engine: PNG / JPG / WebP / Editable Vector PDF / AI-Ready Layered SVG & Direct Copy-to-Illustrator
+// Multi-Format Export Engine: PNG / JPG / WebP / Editable Vector PDF / AI-Ready Layered SVG & Copy-to-AI
+// 多格式导出引擎：PNG / JPG / WebP / 矢量 PDF / 分层 SVG / 工程文件保存与一键复制分层矢量到 AI
 
 const GelExporter = (() => {
   function escXml(s) {
@@ -4943,7 +4950,8 @@ const GelExporter = (() => {
 
 
 // ===== app.js =====
-// GelTool Main Interactive Application Controller
+// GelTool Main Interactive Application Controller (UI Events, Canvas Interaction, Matrix Editor & Shortcuts)
+// GelTool 主交互控制器（界面绑定、画布交互、处理矩阵编辑器与快捷键管理）
 
 (() => {
   const $ = (id) => document.getElementById(id);

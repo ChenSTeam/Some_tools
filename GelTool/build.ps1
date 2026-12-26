@@ -1,5 +1,5 @@
-﻿# GelTool Single-File Bundler (PowerShell) — Merges src/ into standalone index.html
-# GelTool 单文件打包脚本 — 将 src/ 下的样式、模板与脚本合并为可独立运行的 index.html
+﻿# GelTool Single-File Bundler (PowerShell) — Merges src/ into standalone GelTool.html
+# GelTool 单文件打包脚本 — 将 src/ 下的样式、模板与脚本合并为可独立运行的 GelTool.html
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
@@ -31,7 +31,7 @@ $allJs = ($jsParts -join "`n`n")
 
 $outHtml = $template.Replace('/*__INLINE_CSS__*/', $css).Replace('/*__INLINE_JS__*/', $allJs)
 
-$outPath = Join-Path $root 'index.html'
+$outPath = Join-Path $root 'GelTool.html'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($outPath, $outHtml, $utf8NoBom)
 
