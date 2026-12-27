@@ -61,7 +61,7 @@ const ImagePipeline = (() => {
   let rawGray = null;
   let rawGrayW = 0, rawGrayH = 0;
 
-  function renderFloatToCanvas(imgObj, targetCanvas) {
+  function renderFloatToCanvas(imgObj, targetCanvas, autoNormalize = false) {
     const c = targetCanvas || document.createElement('canvas');
     c.width = imgObj.width;
     c.height = imgObj.height;
@@ -69,10 +69,15 @@ const ImagePipeline = (() => {
     const id = ctx.createImageData(imgObj.width, imgObj.height);
     const d = id.data;
     const n = imgObj.width * imgObj.height;
+    let lo = 0, invSpan = 1;
+    if (autoNormalize && imgObj.bitDepth >= 16 && imgObj.maxVal > 0 && imgObj.maxVal < 0.75) {
+      lo = Math.max(0, imgObj.minVal || 0);
+      invSpan = 1 / Math.max(1e-5, imgObj.maxVal - lo);
+    }
     for (let i = 0; i < n; i++) {
-      d[i * 4]     = Math.max(0, Math.min(255, Math.round(imgObj.r[i] * 255)));
-      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(imgObj.g[i] * 255)));
-      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(imgObj.b[i] * 255)));
+      d[i * 4]     = Math.max(0, Math.min(255, Math.round((imgObj.r[i] - lo) * invSpan * 255)));
+      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((imgObj.g[i] - lo) * invSpan * 255)));
+      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round((imgObj.b[i] - lo) * invSpan * 255)));
       d[i * 4 + 3] = 255;
     }
     ctx.putImageData(id, 0, 0);
@@ -112,7 +117,7 @@ const ImagePipeline = (() => {
 
   // Marker Reference Photo store management
   function setMarkerRefSource(key, imgObj) {
-    markerRefSources.set(key, { img: imgObj, rawCanvas: renderFloatToCanvas(imgObj) });
+    markerRefSources.set(key, { img: imgObj, rawCanvas: renderFloatToCanvas(imgObj, null, true) });
   }
   function getMarkerRefSource(key) {
     const entry = markerRefSources.get(key);
@@ -230,6 +235,41 @@ const ImagePipeline = (() => {
     for (let i = 0; i < 256; i++) { acc += histogram[i]; if (acc >= highCut) { hi = i; break; } }
     if (hi <= lo + 1) { lo = 0; hi = 255; }
     return { black: +(lo / 255 * 100).toFixed(1), white: +(hi / 255 * 100).toFixed(1) };
+  }
+
+  // High-precision auto-levels directly from a raw float image (handles dim 16-bit ChemiDoc/Bio-Rad TIFFs accurately!)
+  function computeAutoLevelsForImage(srcImg) {
+    if (!srcImg || !srcImg.r || !srcImg.r.length) return computeAutoLevels();
+    const n = srcImg.r.length;
+    let maxV = 0;
+    const step = n > 250000 ? Math.ceil(n / 250000) : 1;
+    const isGray = !!srcImg.isGrayscale;
+    const sr = srcImg.r, sg = srcImg.g, sb = srcImg.b;
+    for (let i = 0; i < n; i += step) {
+      const lum = isGray ? sr[i] : (0.299 * sr[i] + 0.587 * sg[i] + 0.114 * sb[i]);
+      if (lum > maxV) maxV = lum;
+    }
+    if (maxV <= 1e-6) return { black: 0, white: 100 };
+    const rangeTop = maxV < 0.75 ? Math.min(1, maxV * 1.05) : 1.0;
+    const bins = 1024;
+    const hist = new Uint32Array(bins);
+    let total = 0;
+    for (let i = 0; i < n; i += step) {
+      const lum = isGray ? sr[i] : (0.299 * sr[i] + 0.587 * sg[i] + 0.114 * sb[i]);
+      const b = Math.max(0, Math.min(bins - 1, Math.floor((lum / rangeTop) * (bins - 1))));
+      hist[b]++;
+      total++;
+    }
+    if (total === 0) return { black: 0, white: 100 };
+    const lowCut = total * 0.002, highCut = total * 0.998;
+    let acc = 0, lo = 0, hi = bins - 1;
+    for (let i = 0; i < bins; i++) { acc += hist[i]; if (acc >= lowCut) { lo = i; break; } }
+    acc = 0;
+    for (let i = 0; i < bins; i++) { acc += hist[i]; if (acc >= highCut) { hi = i; break; } }
+    let blk = +(lo / (bins - 1) * rangeTop * 100).toFixed(2);
+    let wht = +(hi / (bins - 1) * rangeTop * 100).toFixed(2);
+    if (wht <= blk + 0.5) { blk = 0; wht = Math.max(1, +(rangeTop * 100).toFixed(1)); }
+    return { black: Math.max(0, Math.min(99, blk)), white: Math.max(0.5, Math.min(100, wht)) };
   }
 
   function toneSourceToCanvas(srcImg, adjust, outCanvas, cacheObj, updateHist = false) {
@@ -635,7 +675,7 @@ const ImagePipeline = (() => {
   }
 
   return {
-    setSource, getSource, clearSource, getHistogram, computeAutoLevels,
+    setSource, getSource, clearSource, getHistogram, computeAutoLevels, computeAutoLevelsForImage,
     process, getCanvases, getProcessedGray, getRawGray, sampleIntensityAt,
     setChannelSource, getChannelSource, removeChannelSource, clearChannelSources, getMcPanels,
     setMarkerRefSource, getMarkerRefSource, removeMarkerRefSource, clearMarkerRefSources, getMainMarkerRefCanvas,

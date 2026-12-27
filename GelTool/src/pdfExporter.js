@@ -167,13 +167,13 @@ const VectorPdfWriter = (() => {
 
     const emitLanesPdf = (isBottom) => {
       if (!state.lanes.enabled) return;
-      const fs = state.lanes.fontSize || 14;
+      const fs = state.lanes.fontSize || 7;
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
       const laneOffY = state.lanes.offsetY || 0;
       const perOff = state.lanes.labelOffsets || {};
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = (isBottom ? (gelY + gelH + 10) : topCursorY) + laneOffY;
-      let maxH = fs + 6;
+      const baseY = (isBottom ? (gelY + gelH + 4.5) : topCursorY) + laneOffY;
+      let maxH = fs + 3;
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
           const lbl = state.lanes.labels[i] ?? '';
@@ -191,30 +191,30 @@ const VectorPdfWriter = (() => {
           }
         }
       }
-      if (!isBottom) topCursorY -= (maxH + 6);
+      if (!isBottom) topCursorY -= (maxH + 3);
     };
 
     const emitMatrixPdf = () => {
       if (!hasMatrix) return;
-      const mfs = state.matrix.fontSize || 13;
-      const rh = state.matrix.rowHeight || 22;
+      const mfs = state.matrix.fontSize || 7;
+      const rh = state.matrix.rowHeight || 10;
       const mxOffY = state.matrix.offsetY || 0;
       const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const rows = state.matrix.rows;
       const titleAlign = state.matrix.titleAlign || 'right';
-      const maxTitleW = Math.max(24, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
-      const titleAnchorRight = gelX - 12 + mxTitleOffX;
+      const maxTitleW = Math.max(12, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
+      const titleAnchorRight = gelX - 6 + mxTitleOffX;
       const titleLeftX = titleAnchorRight - maxTitleW;
 
       if (state.matrix.showDivider) {
-        ops.push(`q ${hexToPdfRgb(defaultTextColor)} RG 0.9 w ${px(titleLeftX)} ${py(topCursorY + 1 + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + 1 + mxOffY)} l S Q`);
-        topCursorY -= 4;
+        ops.push(`q ${hexToPdfRgb(defaultTextColor)} RG 0.6 w ${px(titleLeftX)} ${py(topCursorY + 0.5 + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + 0.5 + mxOffY)} l S Q`);
+        topCursorY -= 2.5;
       }
       for (let ri = rows.length - 1; ri >= 0; ri--) {
         const row = rows[ri];
         const ry = topCursorY - rh / 2 + mxOffY;
         if (state.matrix.showRowLines && ri < rows.length - 1) {
-          ops.push(`q 0.72 0.72 0.72 RG 0.6 w ${px(titleLeftX)} ${py(topCursorY + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + mxOffY)} l S Q`);
+          ops.push(`q 0.72 0.72 0.72 RG 0.4 w ${px(titleLeftX)} ${py(topCursorY + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + mxOffY)} l S Q`);
         }
         const tx = titleAlign === 'left' ? titleLeftX : titleAnchorRight;
         pushText(row.title || '', tx, ry, mfs, true, defaultTextColor, titleAlign, 'middle', 0);
@@ -224,26 +224,26 @@ const VectorPdfWriter = (() => {
             const wg = GelRenderer.computeWedgeGeom(row, tp, laneXs, gelX, ry, rh);
             if (!wg) continue;
             const pathCmd = `${px(wg.pts[0][0])} ${py(wg.pts[0][1])} m ${px(wg.pts[1][0])} ${py(wg.pts[1][1])} l ${px(wg.pts[2][0])} ${py(wg.pts[2][1])} l h`;
-            if (wg.outline) ops.push(`q ${rgb} RG 1.5 w ${pathCmd} S Q`);
+            if (wg.outline) ops.push(`q ${rgb} RG 0.75 w ${pathCmd} S Q`);
             else ops.push(`q ${rgb} rg ${pathCmd} f Q`);
           }
         } else {
           for (const tp of topPanels) {
             const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-            const maxTextW = Math.max(24, laneStep * 0.92);
+            const maxTextW = Math.max(10, laneStep * 0.92);
             for (let i = 0; i < state.lanes.count; i++) {
               const disp = formatMatrixCell(row.values ? row.values[i] : '');
               if (!disp) continue;
               const lx = gelX + tp.rx + laneXs[i] * tp.rw;
               const isSym = disp === '+' || disp === '−';
-              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 0.5 : mfs, isSym, maxTextW, fontFam);
               pushText(disp, lx, ry, effFs, isSym, defaultTextColor, 'center', 'middle', 0);
             }
           }
         }
         topCursorY -= rh;
       }
-      topCursorY -= 5;
+      topCursorY -= 2.5;
     };
 
     // 3 & 4. Lane Labels & Condition Matrix
@@ -255,7 +255,7 @@ const VectorPdfWriter = (() => {
     if (state.brackets.length) {
       for (const tp of topPanels) {
         const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
-        const padHalf = Math.min(laneStep * 0.34, 24);
+        const padHalf = Math.min(laneStep * 0.34, 11);
         for (const br of state.brackets) {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
@@ -263,14 +263,14 @@ const VectorPdfWriter = (() => {
           const byOff = br.offsetY || 0;
           const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
           const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
-          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
+          const by = topCursorY - (br.rowLevel || 0) * 13 + byOff;
           const col = br.color || defaultTextColor;
           if (br.style === 'underline') {
-            ops.push(`q ${hexToPdfRgb(col)} RG 1.8 w ${px(x0)} ${py(by)} m ${px(x1)} ${py(by)} l S Q`);
-            pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, false, col, 'center', 'bottom', 0);
+            ops.push(`q ${hexToPdfRgb(col)} RG 0.85 w ${px(x0)} ${py(by)} m ${px(x1)} ${py(by)} l S Q`);
+            pushText(br.label || '', (x0 + x1) / 2, by - 2, br.fontSize || 7, false, col, 'center', 'bottom', 0);
           } else {
-            ops.push(`q ${hexToPdfRgb(col)} RG 1.6 w ${px(x0)} ${py(by + 5)} m ${px(x0)} ${py(by)} l ${px(x1)} ${py(by)} l ${px(x1)} ${py(by + 5)} l S Q`);
-            pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, true, col, 'center', 'bottom', 0);
+            ops.push(`q ${hexToPdfRgb(col)} RG 0.75 w ${px(x0)} ${py(by + 2.5)} m ${px(x0)} ${py(by)} l ${px(x1)} ${py(by)} l ${px(x1)} ${py(by + 2.5)} l S Q`);
+            pushText(br.label || '', (x0 + x1) / 2, by - 2, br.fontSize || 7, true, col, 'center', 'bottom', 0);
           }
         }
       }
@@ -281,16 +281,16 @@ const VectorPdfWriter = (() => {
       const isRight = mk.side === 'right';
       const sign = isRight ? 1 : -1;
       const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
-      const tickLen = mk.tickLength || 7;
-      const fs = mk.fontSize || 13;
+      const tickLen = mk.tickLength || 3;
+      const fs = mk.fontSize || 7;
       const col = mk.color || defaultTextColor;
       const align = isRight ? 'left' : 'right';
       const isBold = block.mode !== 'wbStack';
 
       if (allowUnit && mk.showUnitHeader && mk.unit) {
         const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
-        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+        const ux = (isRight ? edgeX + tickLen + 2.5 : edgeX - tickLen - 2.5) + (mk.unitOffsetX || 0);
+        const uy = gelY + panelsForMk[0].ry - 3 + (mk.unitOffsetY || 0);
         pushText(unitText, ux, uy, fs, isBold, col, align, 'bottom', 0);
       }
       for (const mp of panelsForMk) {
@@ -298,8 +298,8 @@ const VectorPdfWriter = (() => {
           if (b.y < -0.005 || b.y > 1.005) continue;
           const by = gelY + mp.ry + b.y * mp.rh;
           const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
-          const lx = isRight ? tx + 5 : tx - 5;
-          ops.push(`q ${hexToPdfRgb(col)} RG 1.5 w ${px(edgeX)} ${py(by)} m ${px(tx)} ${py(by)} l S Q`);
+          const lx = isRight ? tx + 2.5 : tx - 2.5;
+          ops.push(`q ${hexToPdfRgb(col)} RG 0.75 w ${px(edgeX)} ${py(by)} m ${px(tx)} ${py(by)} l S Q`);
           pushText(b.label || String(b.value), lx, by, fs, isBold, col, align, 'middle', 0);
         }
       }
@@ -327,18 +327,18 @@ const VectorPdfWriter = (() => {
       const x2 = gelX + (an.x2 ?? an.x) * gelW, y2 = gelY + (an.y2 ?? an.y) * gelH;
       const col = an.color || '#ef4444';
       const rgb = hexToPdfRgb(col);
-      const sw = an.strokeWidth || 2;
-      const dashCmd = an.dashed ? '[6 4] 0 d ' : '';
+      const sw = an.strokeWidth || 1;
+      const dashCmd = an.dashed ? '[3 2] 0 d ' : '';
 
       if (an.type === 'arrow') {
         const ang = Math.atan2(y2 - y1, x2 - x1);
-        const head = 8 + sw * 2;
+        const head = 3.5 + sw * 1.6;
         const p1x = x2 - head * Math.cos(ang - 0.45), p1y = y2 - head * Math.sin(ang - 0.45);
         const p2x = x2 - head * Math.cos(ang + 0.45), p2y = y2 - head * Math.sin(ang + 0.45);
         ops.push(`q ${rgb} RG ${sw} w ${dashCmd}${px(x1)} ${py(y1)} m ${px(x2)} ${py(y2)} l S Q`);
         ops.push(`q ${rgb} rg ${px(x2)} ${py(y2)} m ${px(p1x)} ${py(p1y)} l ${px(p2x)} ${py(p2y)} l f Q`);
       } else if (an.type === 'triangle') {
-        const sz = 7 + sw * 2.2;
+        const sz = 3.2 + sw * 1.4;
         const dir = an.dir || 'right';
         let pts;
         if (dir === 'right') pts = [[x1 + sz, y1], [x1 - sz * 0.7, y1 - sz * 0.7], [x1 - sz * 0.7, y1 + sz * 0.7]];
@@ -349,18 +349,18 @@ const VectorPdfWriter = (() => {
       } else if (an.type === 'pointer') {
         const pg = GelRenderer.resolvePointerGeom(an, gelX, gelY, gelW, gelH);
         const ang = Math.atan2(pg.tipY - pg.tailY, pg.tipX - pg.tailX);
-        const hs = 6 + sw * 1.4;
+        const hs = 3.0 + sw * 1.2;
         const p1x = pg.tipX - hs * Math.cos(ang - 0.48), p1y = pg.tipY - hs * Math.sin(ang - 0.48);
         const p2x = pg.tipX - hs * Math.cos(ang + 0.48), p2y = pg.tipY - hs * Math.sin(ang + 0.48);
         ops.push(`q ${rgb} RG ${sw} w ${dashCmd}${px(pg.tailX)} ${py(pg.tailY)} m ${px(pg.tipX)} ${py(pg.tipY)} l S Q`);
         ops.push(`q ${rgb} rg ${px(pg.tipX)} ${py(pg.tipY)} m ${px(p1x)} ${py(p1y)} l ${px(p2x)} ${py(p2y)} l f Q`);
-        pushText(an.text || 'Target', pg.tailX + (pg.onRight ? 6 : -6), pg.tailY, an.fontSize || 13, !!an.bold, col, pg.onRight ? 'left' : 'right', 'middle', 0);
+        pushText(an.text || 'Target', pg.tailX + (pg.onRight ? 3 : -3), pg.tailY, an.fontSize || 7, !!an.bold, col, pg.onRight ? 'left' : 'right', 'middle', 0);
       } else if (an.type === 'rect') {
         const rx = Math.min(x1, x2), ry = Math.min(y1, y2);
         const rw = Math.abs(x2 - x1), rh = Math.abs(y2 - y1);
         ops.push(`q ${rgb} RG ${sw} w ${dashCmd}${px(rx)} ${(totalH - (ry + rh)).toFixed(2)} ${px(rw)} ${px(rh)} re S Q`);
       } else if (an.type === 'text') {
-        pushText(an.text || 'Label', x1, y1, an.fontSize || 15, !!an.bold, col, 'center', 'middle', 0);
+        pushText(an.text || 'Label', x1, y1, an.fontSize || 7.5, !!an.bold, col, 'center', 'middle', 0);
       }
     }
 

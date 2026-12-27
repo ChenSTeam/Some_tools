@@ -435,11 +435,23 @@
             </div>
           </div>
 
-          <!-- Canvas Size & Publication Layout (Auto-Fit + Manual Control!) -->
+          <!-- Canvas Size & Publication Layout (Physical mm Width + Auto-Fit + Manual Control!) -->
           <div class="section">
             <div class="section-header">
-              <span class="section-title" data-i18n="canvasLayout">画布尺寸与留白控制</span>
+              <span class="section-title" data-i18n="canvasLayout">出版尺寸与留白控制</span>
               <span id="lblCanvasDim" style="font-family:var(--font-mono);font-size:11px;color:var(--teal)">—</span>
+            </div>
+
+            <div class="ctrl-row" style="margin-bottom:5px">
+              <span class="ctrl-label" data-i18n="printWidthMm">胶图宽度</span>
+              <input type="range" id="slPrintWidthMm" min="25" max="180" step="1" value="65">
+              <span class="ctrl-val" id="valPrintWidthMm" style="min-width:44px">65 mm</span>
+            </div>
+            <div class="grid-4" id="printWidthPresets" style="margin-bottom:8px">
+              <button class="btn btn-sm" data-pw="50" data-i18n="pwQuarterA4">1/4 A4</button>
+              <button class="btn btn-sm active" data-pw="65" data-i18n="pwThirdA4">1/3 A4</button>
+              <button class="btn btn-sm" data-pw="85" data-i18n="pwSingleCol">单栏 85</button>
+              <button class="btn btn-sm" data-pw="120" data-i18n="pwWide">宽胶 120</button>
             </div>
 
             <div class="seg-group" id="canvasModeSeg" style="margin-bottom:8px">
@@ -450,21 +462,21 @@
             <div id="autoPaddingRow">
               <div class="ctrl-row">
                 <span class="ctrl-label" data-i18n="extraPadding">额外安全边距</span>
-                <input type="range" id="slExtraPad" min="0" max="160" step="2" value="16">
-                <span class="ctrl-val" id="valExtraPad">16px</span>
+                <input type="range" id="slExtraPad" min="0" max="40" step="0.5" value="6">
+                <span class="ctrl-val" id="valExtraPad">6 pt</span>
               </div>
             </div>
 
             <div id="manualMarginsRow" style="display:none">
               <div class="margin-grid">
-                <div class="margin-cell"><label data-i18n="marginTop">上留白</label><input type="number" id="numMarginT" min="0" max="800" step="5" value="70"></div>
-                <div class="margin-cell"><label data-i18n="marginBottom">下留白</label><input type="number" id="numMarginB" min="0" max="800" step="5" value="30"></div>
-                <div class="margin-cell"><label data-i18n="marginLeft">左留白</label><input type="number" id="numMarginL" min="0" max="800" step="5" value="95"></div>
-                <div class="margin-cell"><label data-i18n="marginRight">右留白</label><input type="number" id="numMarginR" min="0" max="800" step="5" value="95"></div>
+                <div class="margin-cell"><label data-i18n="marginTop">上留白</label><input type="number" id="numMarginT" min="0" max="300" step="1" value="28"></div>
+                <div class="margin-cell"><label data-i18n="marginBottom">下留白</label><input type="number" id="numMarginB" min="0" max="300" step="1" value="12"></div>
+                <div class="margin-cell"><label data-i18n="marginLeft">左留白</label><input type="number" id="numMarginL" min="0" max="300" step="1" value="34"></div>
+                <div class="margin-cell"><label data-i18n="marginRight">右留白</label><input type="number" id="numMarginR" min="0" max="300" step="1" value="34"></div>
               </div>
               <div class="grid-3" style="margin-top:6px">
-                <button class="btn btn-sm" id="btnPadExpand" data-i18n="padExpand">+30px 全扩</button>
-                <button class="btn btn-sm" id="btnPadShrink" data-i18n="padShrink">-20px 全缩</button>
+                <button class="btn btn-sm" id="btnPadExpand" data-i18n="padExpand">+10pt 全扩</button>
+                <button class="btn btn-sm" id="btnPadShrink" data-i18n="padShrink">-6pt 全缩</button>
                 <button class="btn btn-sm btn-primary" id="btnFitAllManual" data-i18n="fitAllCanvas">一键防裁切</button>
               </div>
             </div>
@@ -480,8 +492,8 @@
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="gelBorder">胶图边框</span>
               <div style="display:flex;align-items:center;gap:6px">
-                <input type="range" id="slBorderWidth" min="0" max="4" step="0.5" value="1" style="width:82px">
-                <span class="ctrl-val" id="valBorderWidth" style="min-width:28px">1px</span>
+                <input type="range" id="slBorderWidth" min="0" max="2.5" step="0.25" value="0.75" style="width:82px">
+                <span class="ctrl-val" id="valBorderWidth" style="min-width:34px">0.75 pt</span>
                 <input type="color" id="clrBorder" value="#111111">
               </div>
             </div>
@@ -512,15 +524,21 @@
               <button class="btn btn-sm" id="btnWbDemo" data-i18n="wbDemoBtn">载入 WB 拼图示例</button>
             </div>
 
-            <div class="ctrl-row">
+            <div class="ctrl-row" style="margin-bottom:5px">
               <span class="ctrl-label" data-i18n="wbWidth">统一栏宽</span>
-              <input type="range" id="slWbWidth" min="220" max="900" step="10" value="440">
-              <span class="ctrl-val" id="valWbWidth">440px</span>
+              <input type="range" id="slWbWidth" min="25" max="180" step="1" value="45">
+              <span class="ctrl-val" id="valWbWidth">45 mm</span>
+            </div>
+            <div class="grid-4" id="wbWidthPresets" style="margin-bottom:8px">
+              <button class="btn btn-sm" data-wbw="40" data-i18n="pwCompact">紧凑 40</button>
+              <button class="btn btn-sm" data-wbw="50" data-i18n="pwQuarterA4">1/4 A4</button>
+              <button class="btn btn-sm" data-wbw="65" data-i18n="pwThirdA4">1/3 A4</button>
+              <button class="btn btn-sm" data-wbw="85" data-i18n="pwSingleCol">单栏 85</button>
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbGap">条带间距</span>
-              <input type="range" id="slWbGap" min="4" max="80" step="2" value="28">
-              <span class="ctrl-val" id="valWbGap">28px</span>
+              <input type="range" id="slWbGap" min="0" max="30" step="0.5" value="6">
+              <span class="ctrl-val" id="valWbGap">6 pt</span>
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbTitlePos">抗体标题位置</span>
@@ -534,8 +552,8 @@
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbTitleSize">标题字号</span>
-              <input type="range" id="slWbTitleFs" min="10" max="28" step="1" value="16">
-              <span class="ctrl-val" id="valWbTitleFs">16px</span>
+              <input type="range" id="slWbTitleFs" min="4" max="16" step="0.5" value="7">
+              <span class="ctrl-val" id="valWbTitleFs">7 pt</span>
               <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
                 <input type="checkbox" id="chkWbTitleBold">
                 <span data-i18n="wbTitleBold">加粗</span>
@@ -543,11 +561,11 @@
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbTitleOffsetX">标题 X</span>
-              <input type="range" id="slWbTitleOx" min="-160" max="160" step="1" value="0" style="max-width:54px">
-              <span class="ctrl-val" id="valWbTitleOx" style="min-width:26px">0px</span>
+              <input type="range" id="slWbTitleOx" min="-60" max="60" step="0.5" value="0" style="max-width:54px">
+              <span class="ctrl-val" id="valWbTitleOx" style="min-width:26px">0pt</span>
               <span class="ctrl-label" data-i18n="wbTitleOffsetY">标题 Y</span>
-              <input type="range" id="slWbTitleOy" min="-80" max="80" step="1" value="0" style="max-width:54px">
-              <span class="ctrl-val" id="valWbTitleOy" style="min-width:26px">0px</span>
+              <input type="range" id="slWbTitleOy" min="-40" max="40" step="0.5" value="0" style="max-width:54px">
+              <span class="ctrl-val" id="valWbTitleOy" style="min-width:26px">0pt</span>
               <button class="btn btn-sm" id="btnResetWbTitlePos" data-i18n-title="resetPos" title="重置位置" style="padding:0 5px">↺</button>
             </div>
             <div class="ctrl-row" style="margin-bottom:6px">
@@ -613,8 +631,8 @@
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="mcGap">面板间距</span>
-              <input type="range" id="slMcGap" min="0" max="60" step="2" value="18">
-              <span class="ctrl-val" id="valMcGap">18px</span>
+              <input type="range" id="slMcGap" min="0" max="30" step="0.5" value="6">
+              <span class="ctrl-val" id="valMcGap">6 pt</span>
             </div>
             <div class="ctrl-row">
               <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer">
@@ -699,8 +717,8 @@
               </div>
               <div class="ctrl-row">
                 <span class="ctrl-label" data-i18n="fontSize">字号</span>
-                <input type="range" id="slLaneFont" min="9" max="28" step="1" value="14">
-                <span class="ctrl-val" id="valLaneFont">14px</span>
+                <input type="range" id="slLaneFont" min="4" max="16" step="0.5" value="7">
+                <span class="ctrl-val" id="valLaneFont">7 pt</span>
                 <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
                   <input type="checkbox" id="chkLaneBold" checked>
                   <span data-i18n="bold">加粗</span>
@@ -708,8 +726,8 @@
               </div>
               <div class="ctrl-row" style="margin-bottom:0">
                 <span class="ctrl-label" data-i18n="laneOffsetY">垂直偏移</span>
-                <input type="range" id="slLaneOffsetY" min="-80" max="80" step="1" value="0">
-                <span class="ctrl-val" id="valLaneOffsetY">0px</span>
+                <input type="range" id="slLaneOffsetY" min="-30" max="30" step="0.5" value="0">
+                <span class="ctrl-val" id="valLaneOffsetY">0pt</span>
               </div>
             </div>
           </div>
@@ -743,19 +761,19 @@
               <div class="mx-style-body">
                 <div class="ctrl-row">
                   <span class="ctrl-label" data-i18n="fontSize">字号</span>
-                  <input type="range" id="slMxFont" min="9" max="24" step="1" value="13" style="max-width:74px">
-                  <span class="ctrl-val" id="valMxFont" style="min-width:30px">13px</span>
+                  <input type="range" id="slMxFont" min="4" max="14" step="0.5" value="7" style="max-width:74px">
+                  <span class="ctrl-val" id="valMxFont" style="min-width:30px">7pt</span>
                   <span class="ctrl-label" data-i18n="mxRowHeight">行高</span>
-                  <input type="range" id="slMxRowH" min="16" max="36" step="1" value="22" style="max-width:70px">
-                  <span class="ctrl-val" id="valMxRowH" style="min-width:30px">22px</span>
+                  <input type="range" id="slMxRowH" min="6" max="20" step="0.5" value="10" style="max-width:70px">
+                  <span class="ctrl-val" id="valMxRowH" style="min-width:30px">10pt</span>
                 </div>
                 <div class="ctrl-row">
                   <span class="ctrl-label" data-i18n="mxOffsetY">上下偏移</span>
-                  <input type="range" id="slMxOffsetY" min="-80" max="80" step="1" value="0" style="max-width:60px">
-                  <span class="ctrl-val" id="valMxOffsetY" style="min-width:28px">0px</span>
+                  <input type="range" id="slMxOffsetY" min="-30" max="30" step="0.5" value="0" style="max-width:60px">
+                  <span class="ctrl-val" id="valMxOffsetY" style="min-width:28px">0pt</span>
                   <span class="ctrl-label" data-i18n="mxTitleOffsetX">标题X</span>
-                  <input type="range" id="slMxTitleX" min="-80" max="80" step="1" value="0" style="max-width:60px">
-                  <span class="ctrl-val" id="valMxTitleX" style="min-width:28px">0px</span>
+                  <input type="range" id="slMxTitleX" min="-40" max="40" step="0.5" value="0" style="max-width:60px">
+                  <span class="ctrl-val" id="valMxTitleX" style="min-width:28px">0pt</span>
                   <button class="btn btn-sm" id="btnResetMxPos" data-i18n-title="resetPos" title="重置位置" style="padding:0 5px">↺</button>
                 </div>
                 <div class="ctrl-row" style="margin-bottom:0">
@@ -967,6 +985,10 @@
             <div class="fmt-card-ext">PNG</div>
             <div class="fmt-card-tag" data-i18n="fmtPngTag">无损高清</div>
           </div>
+          <div class="fmt-card" data-fmt="tiff">
+            <div class="fmt-card-ext">TIFF</div>
+            <div class="fmt-card-tag" data-i18n="fmtTiffTag">期刊投稿</div>
+          </div>
           <div class="fmt-card" data-fmt="pdf">
             <div class="fmt-card-ext">PDF</div>
             <div class="fmt-card-tag" data-i18n="fmtPdfTag">可编辑矢量</div>
@@ -986,12 +1008,12 @@
         </div>
 
         <div class="ctrl-row" id="expScaleRow">
-          <span class="ctrl-label" data-i18n="exportScale">位图倍率</span>
-          <select id="expScale" style="width:230px">
-            <option value="1" data-i18n="scale1x">1× (屏幕原始分辨率)</option>
-            <option value="2" selected data-i18n="scale2x">2× (推荐 — 高清 300 DPI 级别)</option>
-            <option value="3" data-i18n="scale3x">3× (超清印刷 — 450 DPI 级别)</option>
-            <option value="4" data-i18n="scale4x">4× (期刊投稿 — 600 DPI 级别)</option>
+          <span class="ctrl-label" data-i18n="exportScale">输出分辨率</span>
+          <select id="expScale" style="width:236px">
+            <option value="150" data-i18n="scale1x">150 DPI (屏幕预览)</option>
+            <option value="300" selected data-i18n="scale2x">300 DPI (推荐 — 期刊标准印刷)</option>
+            <option value="600" data-i18n="scale3x">600 DPI (超清投稿 — Nature/Cell 级)</option>
+            <option value="1200" data-i18n="scale4x">1200 DPI (极清线稿印刷)</option>
           </select>
         </div>
         <div class="ctrl-row" id="expQualityRow" style="display:none">

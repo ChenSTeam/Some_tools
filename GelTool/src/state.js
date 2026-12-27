@@ -1,6 +1,9 @@
 // Application State, Presets, Ladder Templates, Multi-Channel Config & Undo/Redo Stack
 
 const GELTOOL_VERSION = 'v1.0.0';
+const PT_PER_MM = 72 / 25.4;
+function mmToPt(mm) { return +(Number(mm || 0) * PT_PER_MM).toFixed(2); }
+function ptToMm(pt) { return +(Number(pt || 0) / PT_PER_MM).toFixed(2); }
 
 const LADDER_PRESETS = {
   'DL2000': { unit: 'bp', bands: [2000, 1000, 750, 500, 250, 100] },
@@ -21,35 +24,35 @@ const SUBBAND_COLORS = ['#14b8a6', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '
 const GEL_PRESETS = {
   'dna-dark': {
     channel: 'lum', lut: 'none', invert: false,
-    bgColor: '#000000', borderColor: '#444444', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#444444', borderWidth: 0.75, textColor: '#ffffff'
   },
   'dna-inv': {
     channel: 'lum', lut: 'none', invert: true,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'coomassie': {
     channel: 'r', lut: 'none', invert: false,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'coomassie-color': {
     channel: 'orig', lut: 'none', invert: false,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'wb': {
     channel: 'lum', lut: 'none', invert: false,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'sybr': {
     channel: 'lum', lut: 'green', invert: false,
-    bgColor: '#000000', borderColor: '#334155', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#334155', borderWidth: 0.75, textColor: '#ffffff'
   },
   'etbr': {
     channel: 'lum', lut: 'orange', invert: false,
-    bgColor: '#000000', borderColor: '#334155', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#334155', borderWidth: 0.75, textColor: '#ffffff'
   },
   'fire': {
     channel: 'lum', lut: 'fire', invert: false,
-    bgColor: '#000000', borderColor: '#334155', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#334155', borderWidth: 0.75, textColor: '#ffffff'
   }
 };
 
@@ -97,18 +100,18 @@ function createDefaultState() {
       blend: 'screen',      // 'screen' | 'max' | 'multiply'
       showMerge: true,
       showTitles: true,
-      gap: 18,
-      titleFontSize: 13,
+      gap: 6,
+      titleFontSize: 7,
       titleOffsetY: 0,
       channels: [] // { id, name, color, visible, black, white, gain, invert, offsetX, offsetY }
     },
     wbStack: {
       enabled: false,
       activePanelId: null,
-      targetWidth: 460,
-      gap: 18,
+      targetWidthMm: 45, // 45 mm blot strip -> ~60-65 mm total figure (1/4–1/3 A4)
+      gap: 6,
       titlePos: 'bottom', // 'bottom' | 'left' | 'right' | 'top' | 'none'
-      titleFontSize: 15,
+      titleFontSize: 7,
       titleBold: false,
       titleOffsetX: 0,
       titleOffsetY: 0,
@@ -117,14 +120,16 @@ function createDefaultState() {
       panels: [] // { id, title, visible, adjust, markerRef, markers }
     },
     layout: {
+      coordUnit: 'pt',
+      printWidthMm: 65, // ~1/3 A4 default physical print width
       autoMargin: true,
-      extraPadding: 16,
-      marginTop: 72,
-      marginBottom: 28,
-      marginLeft: 90,
-      marginRight: 90,
+      extraPadding: 6,
+      marginTop: 28,
+      marginBottom: 12,
+      marginLeft: 34,
+      marginRight: 34,
       bgColor: '#ffffff',
-      borderWidth: 1,
+      borderWidth: 0.75,
       borderColor: '#111111',
       fontFamily: 'Arial, Helvetica, sans-serif',
       textColor: '#111111'
@@ -138,7 +143,7 @@ function createDefaultState() {
       labels: ['M', '1', '2', '3', '4', '5', '6', '7'],
       position: 'belowMatrix', // 'belowMatrix' | 'aboveMatrix' | 'bottom'
       angle: 0,
-      fontSize: 14,
+      fontSize: 7,
       bold: true,
       offsetY: 0,
       alignMode: 'single', // 'single' | 'all'
@@ -148,8 +153,8 @@ function createDefaultState() {
     matrix: {
       enabled: false,
       rows: [],
-      fontSize: 13,
-      rowHeight: 22,
+      fontSize: 7,
+      rowHeight: 10,
       showDivider: true,
       showRowLines: false,
       titleAlign: 'right', // 'right' | 'left'

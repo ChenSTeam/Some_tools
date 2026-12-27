@@ -517,7 +517,7 @@ input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
 }
 
 .export-format-grid {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 12px;
 }
 .fmt-card {
   border: 1px solid var(--border); background: var(--bg-surface);

@@ -20,12 +20,13 @@ const GelExporter = (() => {
     return `${first}, Microsoft YaHei, PingFang SC, sans-serif`;
   }
 
-  function renderToCanvas(state, scale = 2) {
+  function renderToCanvas(state, dpi = 300) {
     const { croppedCanvas } = ImagePipeline.getCanvases();
     const layout = GelRenderer.computeLayout(croppedCanvas, state, false);
+    const scale = Math.max(1, dpi / 72);
     const out = document.createElement('canvas');
-    out.width = Math.round(layout.totalW * scale);
-    out.height = Math.round(layout.totalH * scale);
+    out.width = Math.max(1, Math.round(layout.totalW * scale));
+    out.height = Math.max(1, Math.round(layout.totalH * scale));
     const ctx = out.getContext('2d');
     ctx.scale(scale, scale);
     ctx.imageSmoothingEnabled = true;
@@ -50,19 +51,24 @@ const GelExporter = (() => {
     return (src?.fileName || 'gel_figure').replace(/\.[^.]+$/, '');
   }
 
-  function exportBitmap(state, format = 'png', scale = 2, quality = 0.95) {
-    const out = renderToCanvas(state, scale);
+  function exportBitmap(state, format = 'png', dpi = 300, quality = 0.95) {
+    const out = renderToCanvas(state, dpi);
+    if (format === 'tiff') {
+      const blob = TiffDecoder.encodeRgbTiff(out, dpi);
+      downloadBlob(blob, `${getBaseName()}_geltool_${dpi}dpi.tif`);
+      return;
+    }
     const mimeMap = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
     const extMap = { png: 'png', jpeg: 'jpg', webp: 'webp' };
     const mime = mimeMap[format] || 'image/png';
     const ext = extMap[format] || 'png';
     out.toBlob((blob) => {
-      if (blob) downloadBlob(blob, `${getBaseName()}_geltool_${scale}x.${ext}`);
+      if (blob) downloadBlob(blob, `${getBaseName()}_geltool_${dpi}dpi.${ext}`);
     }, mime, quality);
   }
 
-  async function copyPngToClipboard(state, scale = 2) {
-    const out = renderToCanvas(state, scale);
+  async function copyPngToClipboard(state, dpi = 300) {
+    const out = renderToCanvas(state, dpi);
     return new Promise((resolve, reject) => {
       out.toBlob(async (blob) => {
         if (!blob) return reject(new Error('Canvas empty'));
@@ -92,7 +98,7 @@ const GelExporter = (() => {
 
     const parts = [];
     parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
-    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">`);
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalW}pt" height="${totalH}pt" viewBox="0 0 ${totalW} ${totalH}">`);
 
     // Layer 1: Background
     if (state.layout.bgColor !== 'transparent') {
@@ -159,22 +165,22 @@ const GelExporter = (() => {
 
     const emitLanesSvg = (isBottom) => {
       if (!state.lanes.enabled) return;
-      const fs = state.lanes.fontSize || 14;
+      const fs = state.lanes.fontSize || 7;
       const fw = state.lanes.bold ? 'bold' : 'normal';
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
       const laneOffY = state.lanes.offsetY || 0;
       const perOff = state.lanes.labelOffsets || {};
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = (isBottom ? (gelY + gelH + 10 + fs * 0.85) : topCursorY) + laneOffY;
-      let maxH = fs + 6;
+      const baseY = (isBottom ? (gelY + gelH + 4.5 + fs * 0.85) : topCursorY) + laneOffY;
+      let maxH = fs + 3;
       parts.push(`  <g id="Lane_Labels" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}" fill="${escXml(defaultTextColor)}">`);
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
           const lbl = state.lanes.labels[i] ?? '';
           if (!lbl) continue;
           const po = perOff[i] || { dx: 0, dy: 0 };
-          const lx = (gelX + tp.rx + laneXs[i] * tp.rw + (po.dx || 0)).toFixed(1);
-          const ly = (baseY + (po.dy || 0)).toFixed(1);
+          const lx = (gelX + tp.rx + laneXs[i] * tp.rw + (po.dx || 0)).toFixed(2);
+          const ly = (baseY + (po.dy || 0)).toFixed(2);
           if (ang === 0) {
             parts.push(`    <text x="${lx}" y="${ly}" text-anchor="middle">${escXml(lbl)}</text>`);
           } else {
@@ -186,42 +192,42 @@ const GelExporter = (() => {
         }
       }
       parts.push(`  </g>`);
-      if (!isBottom) topCursorY -= (maxH + 6);
+      if (!isBottom) topCursorY -= (maxH + 3);
     };
 
     const emitMatrixSvg = () => {
       if (!hasMatrix) return;
-      const mfs = state.matrix.fontSize || 13;
-      const rh = state.matrix.rowHeight || 22;
+      const mfs = state.matrix.fontSize || 7;
+      const rh = state.matrix.rowHeight || 10;
       const mxOffY = state.matrix.offsetY || 0;
       const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const rows = state.matrix.rows;
       const titleAlign = state.matrix.titleAlign || 'right';
-      const maxTitleW = Math.max(24, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
-      const titleAnchorRight = gelX - 12 + mxTitleOffX;
+      const maxTitleW = Math.max(12, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
+      const titleAnchorRight = gelX - 6 + mxTitleOffX;
       const titleLeftX = titleAnchorRight - maxTitleW;
 
       parts.push(`  <g id="Condition_Matrix" font-family="${svgFont}" font-size="${mfs}" fill="${escXml(defaultTextColor)}">`);
       if (state.matrix.showDivider) {
-        parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + 1 + mxOffY).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + 1 + mxOffY).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="1"/>`);
-        topCursorY -= 4;
+        parts.push(`    <line x1="${titleLeftX.toFixed(2)}" y1="${(topCursorY + 0.5 + mxOffY).toFixed(2)}" x2="${(gelX + gelW).toFixed(2)}" y2="${(topCursorY + 0.5 + mxOffY).toFixed(2)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="0.6"/>`);
+        topCursorY -= 2.5;
       }
       for (let ri = rows.length - 1; ri >= 0; ri--) {
         const row = rows[ri];
-        const ry = (topCursorY - rh / 2 + mxOffY).toFixed(1);
+        const ry = (topCursorY - rh / 2 + mxOffY).toFixed(2);
         if (state.matrix.showRowLines && ri < rows.length - 1) {
-          parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + mxOffY).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + mxOffY).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.8"/>`);
+          parts.push(`    <line x1="${titleLeftX.toFixed(2)}" y1="${(topCursorY + mxOffY).toFixed(2)}" x2="${(gelX + gelW).toFixed(2)}" y2="${(topCursorY + mxOffY).toFixed(2)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.4"/>`);
         }
-        const tx = titleAlign === 'left' ? titleLeftX.toFixed(1) : titleAnchorRight.toFixed(1);
+        const tx = titleAlign === 'left' ? titleLeftX.toFixed(2) : titleAnchorRight.toFixed(2);
         const anchor = titleAlign === 'left' ? 'start' : 'end';
         parts.push(`    <text x="${tx}" y="${ry}" dy="0.35em" text-anchor="${anchor}" font-weight="bold">${escXml(row.title || '')}</text>`);
         if (row.type === 'wedge') {
           for (const tp of topPanels) {
             const wg = GelRenderer.computeWedgeGeom(row, tp, laneXs, gelX, topCursorY - rh / 2 + mxOffY, rh);
             if (!wg) continue;
-            const ptsStr = wg.pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+            const ptsStr = wg.pts.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
             if (wg.outline) {
-              parts.push(`    <polygon points="${ptsStr}" fill="none" stroke="${escXml(defaultTextColor)}" stroke-width="1.5"/>`);
+              parts.push(`    <polygon points="${ptsStr}" fill="none" stroke="${escXml(defaultTextColor)}" stroke-width="0.75"/>`);
             } else {
               parts.push(`    <polygon points="${ptsStr}" fill="${escXml(defaultTextColor)}"/>`);
             }
@@ -229,13 +235,13 @@ const GelExporter = (() => {
         } else {
           for (const tp of topPanels) {
             const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-            const maxTextW = Math.max(24, laneStep * 0.92);
+            const maxTextW = Math.max(10, laneStep * 0.92);
             for (let i = 0; i < state.lanes.count; i++) {
               const disp = formatMatrixCell(row.values ? row.values[i] : '');
               if (!disp) continue;
-              const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
+              const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(2);
               const isSym = disp === '+' || disp === '−';
-              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 0.5 : mfs, isSym, maxTextW, fontFam);
               parts.push(`    <text x="${lx}" y="${ry}" dy="0.35em" text-anchor="middle"${isSym ? ' font-weight="bold"' : ''} font-size="${effFs}">${escXml(disp)}</text>`);
             }
           }
@@ -243,7 +249,7 @@ const GelExporter = (() => {
         topCursorY -= rh;
       }
       parts.push(`  </g>`);
-      topCursorY -= 5;
+      topCursorY -= 2.5;
     };
 
     // Layers 5 & 6: Lane Labels + Condition Matrix
@@ -256,7 +262,7 @@ const GelExporter = (() => {
       parts.push(`  <g id="Group_Brackets" font-family="${svgFont}">`);
       for (const tp of topPanels) {
         const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
-        const padHalf = Math.min(laneStep * 0.34, 24);
+        const padHalf = Math.min(laneStep * 0.34, 11);
         for (const br of state.brackets) {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
@@ -264,15 +270,15 @@ const GelExporter = (() => {
           const byOff = br.offsetY || 0;
           const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
           const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
-          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
+          const by = topCursorY - (br.rowLevel || 0) * 13 + byOff;
           const col = escXml(br.color || defaultTextColor);
-          const fs = br.fontSize || 12;
+          const fs = br.fontSize || 7;
           if (br.style === 'underline') {
-            parts.push(`    <line x1="${x0.toFixed(1)}" y1="${by.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" stroke-width="1.8"/>`);
-            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+            parts.push(`    <line x1="${x0.toFixed(2)}" y1="${by.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${by.toFixed(2)}" stroke="${col}" stroke-width="0.85"/>`);
+            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(2)}" y="${(by - 2).toFixed(2)}" text-anchor="middle" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
           } else {
-            parts.push(`    <path d="M ${x0.toFixed(1)} ${(by + 5).toFixed(1)} L ${x0.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${(by + 5).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.6"/>`);
-            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+            parts.push(`    <path d="M ${x0.toFixed(2)} ${(by + 2.5).toFixed(2)} L ${x0.toFixed(2)} ${by.toFixed(2)} L ${x1.toFixed(2)} ${by.toFixed(2)} L ${x1.toFixed(2)} ${(by + 2.5).toFixed(2)}" fill="none" stroke="${col}" stroke-width="0.75"/>`);
+            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(2)}" y="${(by - 2).toFixed(2)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
           }
         }
       }
@@ -284,8 +290,8 @@ const GelExporter = (() => {
       const isRight = mk.side === 'right';
       const sign = isRight ? 1 : -1;
       const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
-      const tickLen = mk.tickLength || 7;
-      const fs = mk.fontSize || 13;
+      const tickLen = mk.tickLength || 3;
+      const fs = mk.fontSize || 7;
       const col = escXml(mk.color || defaultTextColor);
       const anchor = isRight ? 'start' : 'end';
       const fw = block.mode === 'wbStack' ? 'normal' : 'bold';
@@ -293,18 +299,18 @@ const GelExporter = (() => {
       parts.push(`  <g id="${layerName}_${escXml(mk.id)}${idSuffix}" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}">`);
       if (allowUnit && mk.showUnitHeader && mk.unit) {
         const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
-        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
-        parts.push(`    <text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" fill="${col}" text-anchor="${anchor}">${escXml(unitText)}</text>`);
+        const ux = (isRight ? edgeX + tickLen + 2.5 : edgeX - tickLen - 2.5) + (mk.unitOffsetX || 0);
+        const uy = gelY + panelsForMk[0].ry - 3 + (mk.unitOffsetY || 0);
+        parts.push(`    <text x="${ux.toFixed(2)}" y="${uy.toFixed(2)}" fill="${col}" text-anchor="${anchor}">${escXml(unitText)}</text>`);
       }
       for (const mp of panelsForMk) {
         for (const b of mk.bands) {
           if (b.y < -0.005 || b.y > 1.005) continue;
-          const by = (gelY + mp.ry + b.y * mp.rh).toFixed(1);
+          const by = (gelY + mp.ry + b.y * mp.rh).toFixed(2);
           const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
-          const lx = isRight ? tx + 5 : tx - 5;
-          parts.push(`    <line x1="${edgeX.toFixed(1)}" y1="${by}" x2="${tx.toFixed(1)}" y2="${by}" stroke="${col}" stroke-width="1.5"/>`);
-          parts.push(`    <text x="${lx.toFixed(1)}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
+          const lx = isRight ? tx + 2.5 : tx - 2.5;
+          parts.push(`    <line x1="${edgeX.toFixed(2)}" y1="${by}" x2="${tx.toFixed(2)}" y2="${by}" stroke="${col}" stroke-width="0.75"/>`);
+          parts.push(`    <text x="${lx.toFixed(2)}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
         }
       }
       parts.push(`  </g>`);
@@ -333,45 +339,45 @@ const GelExporter = (() => {
         const x1 = gelX + an.x * gelW, y1 = gelY + an.y * gelH;
         const x2 = gelX + (an.x2 ?? an.x) * gelW, y2 = gelY + (an.y2 ?? an.y) * gelH;
         const col = escXml(an.color || '#ef4444');
-        const sw = an.strokeWidth || 2;
-        const dash = an.dashed ? ' stroke-dasharray="6 4"' : '';
+        const sw = an.strokeWidth || 1;
+        const dash = an.dashed ? ' stroke-dasharray="3 2"' : '';
 
         if (an.type === 'arrow') {
           const ang = Math.atan2(y2 - y1, x2 - x1);
-          const head = 8 + sw * 2;
+          const head = 3.5 + sw * 1.6;
           const p1x = x2 - head * Math.cos(ang - 0.45), p1y = y2 - head * Math.sin(ang - 0.45);
           const p2x = x2 - head * Math.cos(ang + 0.45), p2y = y2 - head * Math.sin(ang + 0.45);
           parts.push(`    <g id="Arrow_${escXml(an.id)}">`);
-          parts.push(`      <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
-          parts.push(`      <polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${col}"/>`);
+          parts.push(`      <line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`      <polygon points="${x2.toFixed(2)},${y2.toFixed(2)} ${p1x.toFixed(2)},${p1y.toFixed(2)} ${p2x.toFixed(2)},${p2y.toFixed(2)}" fill="${col}"/>`);
           parts.push(`    </g>`);
         } else if (an.type === 'triangle') {
-          const sz = 7 + sw * 2.2;
+          const sz = 3.2 + sw * 1.4;
           const dir = an.dir || 'right';
           let pts;
-          if (dir === 'right') pts = `${x1 + sz},${y1} ${x1 - sz * 0.7},${y1 - sz * 0.7} ${x1 - sz * 0.7},${y1 + sz * 0.7}`;
-          else if (dir === 'left') pts = `${x1 - sz},${y1} ${x1 + sz * 0.7},${y1 - sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
-          else if (dir === 'down') pts = `${x1},${y1 + sz} ${x1 - sz * 0.7},${y1 - sz * 0.7} ${x1 + sz * 0.7},${y1 - sz * 0.7}`;
-          else pts = `${x1},${y1 - sz} ${x1 - sz * 0.7},${y1 + sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
+          if (dir === 'right') pts = `${(x1 + sz).toFixed(2)},${y1.toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)}`;
+          else if (dir === 'left') pts = `${(x1 - sz).toFixed(2)},${y1.toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)}`;
+          else if (dir === 'down') pts = `${x1.toFixed(2)},${(y1 + sz).toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)}`;
+          else pts = `${x1.toFixed(2)},${(y1 - sz).toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)}`;
           parts.push(`    <polygon id="Tri_${escXml(an.id)}" points="${pts}" fill="${col}"/>`);
         } else if (an.type === 'pointer') {
           const pg = GelRenderer.resolvePointerGeom(an, gelX, gelY, gelW, gelH);
           const ang = Math.atan2(pg.tipY - pg.tailY, pg.tipX - pg.tailX);
-          const hs = 6 + sw * 1.4;
+          const hs = 3.0 + sw * 1.2;
           const p1x = pg.tipX - hs * Math.cos(ang - 0.48), p1y = pg.tipY - hs * Math.sin(ang - 0.48);
           const p2x = pg.tipX - hs * Math.cos(ang + 0.48), p2y = pg.tipY - hs * Math.sin(ang + 0.48);
-          const fs = an.fontSize || 13, fw = an.bold ? 'bold' : 'normal';
+          const fs = an.fontSize || 7, fw = an.bold ? 'bold' : 'normal';
           const anchor = pg.onRight ? 'start' : 'end';
-          const tx = pg.tailX + (pg.onRight ? 6 : -6);
+          const tx = pg.tailX + (pg.onRight ? 3 : -3);
           parts.push(`    <g id="Pointer_${escXml(an.id)}">`);
-          parts.push(`      <line x1="${pg.tailX.toFixed(1)}" y1="${pg.tailY.toFixed(1)}" x2="${pg.tipX.toFixed(1)}" y2="${pg.tipY.toFixed(1)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
-          parts.push(`      <polygon points="${pg.tipX.toFixed(1)},${pg.tipY.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${col}"/>`);
-          parts.push(`      <text x="${tx.toFixed(1)}" y="${pg.tailY.toFixed(1)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
+          parts.push(`      <line x1="${pg.tailX.toFixed(2)}" y1="${pg.tailY.toFixed(2)}" x2="${pg.tipX.toFixed(2)}" y2="${pg.tipY.toFixed(2)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`      <polygon points="${pg.tipX.toFixed(2)},${pg.tipY.toFixed(2)} ${p1x.toFixed(2)},${p1y.toFixed(2)} ${p2x.toFixed(2)},${p2y.toFixed(2)}" fill="${col}"/>`);
+          parts.push(`      <text x="${tx.toFixed(2)}" y="${pg.tailY.toFixed(2)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
           parts.push(`    </g>`);
         } else if (an.type === 'rect') {
-          parts.push(`    <rect id="Rect_${escXml(an.id)}" x="${Math.min(x1, x2).toFixed(1)}" y="${Math.min(y1, y2).toFixed(1)}" width="${Math.abs(x2 - x1).toFixed(1)}" height="${Math.abs(y2 - y1).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`    <rect id="Rect_${escXml(an.id)}" x="${Math.min(x1, x2).toFixed(2)}" y="${Math.min(y1, y2).toFixed(2)}" width="${Math.abs(x2 - x1).toFixed(2)}" height="${Math.abs(y2 - y1).toFixed(2)}" fill="none" stroke="${col}" stroke-width="${sw}"${dash}/>`);
         } else if (an.type === 'text') {
-          parts.push(`    <text id="Text_${escXml(an.id)}" x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" dy="0.35em" font-size="${an.fontSize || 15}" font-weight="${an.bold ? 'bold' : 'normal'}" fill="${col}" text-anchor="middle">${escXml(an.text || 'Label')}</text>`);
+          parts.push(`    <text id="Text_${escXml(an.id)}" x="${x1.toFixed(2)}" y="${y1.toFixed(2)}" dy="0.35em" font-size="${an.fontSize || 7.5}" font-weight="${an.bold ? 'bold' : 'normal'}" fill="${col}" text-anchor="middle">${escXml(an.text || 'Label')}</text>`);
         }
       }
       parts.push(`  </g>`);
@@ -457,7 +463,9 @@ const GelExporter = (() => {
       lines.push(`Multi-Channel: ON | Layout=${mc.layout} | Blend=${mc.blend} | Channels=${mc.channels.map(c => `${c.name}(${c.color}, [${c.black}-${c.white}%], gain=${c.gain})`).join('; ')}`);
     }
     if (state.wbStack && state.wbStack.enabled && state.wbStack.panels.length) {
-      lines.push(`WB Stack: ON | Width=${state.wbStack.targetWidth}px | TitlePos=${state.wbStack.titlePos} | Panels=${state.wbStack.panels.map(p => `${p.title || p.id}(visible=${p.visible}, levels=[${(p.adjust?.black ?? 0).toFixed(1)}-${(p.adjust?.white ?? 100).toFixed(1)}%], inv=${!!p.adjust?.invert})`).join('; ')}`);
+      lines.push(`WB Stack: ON | Width=${state.wbStack.targetWidthMm || 45}mm | TitlePos=${state.wbStack.titlePos} | Panels=${state.wbStack.panels.map(p => `${p.title || p.id}(visible=${p.visible}, levels=[${(p.adjust?.black ?? 0).toFixed(1)}-${(p.adjust?.white ?? 100).toFixed(1)}%], inv=${!!p.adjust?.invert})`).join('; ')}`);
+    } else {
+      lines.push(`Print Width: ${state.layout?.printWidthMm || 65}mm`);
     }
     return lines.join('\n');
   }
@@ -467,7 +475,7 @@ const GelExporter = (() => {
     if (!src) return;
     const { rawCanvas } = ImagePipeline.getCanvases();
     const payload = {
-      version: 3,
+      version: 4,
       app: 'GelTool',
       appVersion: GELTOOL_VERSION,
       savedAt: new Date().toISOString(),

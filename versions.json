@@ -10,8 +10,8 @@
       "pageUrl": "https://github.com/ChenSTeam/Some_tools/blob/main/GelTool/GelTool.html",
       "repoUrl": "https://github.com/ChenSTeam/Some_tools",
       "notes": {
-        "zh": "首个正式版本：支持 16-bit TIFF、WB 多条带垂直拼图（含无拉伸统一裁剪与抗体标题统一微调）、Marker 对齐参考照叠加校准、荧光多通道拼图、防裁切画布、三模式处理矩阵（±/Aa/◢）、类 Bio-Rad 多条带灰度定量、PS 风格编辑历史、矢量 PDF/SVG 导出及复制到 AI。",
-        "en": "Initial release: 16-bit TIFF decoding, Multi-WB vertical stack collage (zero-distortion uniform crop & unified title alignment), Marker reference photo overlay calibration, multi-channel fluorescence collage, auto-fit unclipped canvas, 3-mode treatment matrix (±/Aa/◢), Bio-Rad-style multi-band densitometry, PS-style edit history, editable vector PDF/SVG export, and Copy-to-AI."
+        "zh": "首个正式版本：采用真实出版物理尺寸（mm 宽度预设 + 默认 7 pt 字号 + 300/600 DPI 导出），支持 8/16/32-bit TIFF 导入（含 LZW）与无损 .tif 导出、WB 多条带垂直拼图（含无拉伸统一裁剪与抗体标题统一微调）、Marker 对齐参考照叠加校准、荧光多通道拼图、防裁切画布、三模式处理矩阵（±/Aa/◢）、类 Bio-Rad 多条带灰度定量、PS 风格编辑历史、矢量 PDF/SVG 导出及复制到 AI。",
+        "en": "Initial release: true physical print sizing (mm width presets + 7 pt default typography + 300/600 DPI export), 8/16/32-bit TIFF import (incl. LZW) & lossless .tif export, Multi-WB vertical stack collage (zero-distortion uniform crop & unified title alignment), Marker reference photo overlay calibration, multi-channel fluorescence collage, auto-fit unclipped canvas, 3-mode treatment matrix (±/Aa/◢), Bio-Rad-style multi-band densitometry, PS-style edit history, editable vector PDF/SVG export, and Copy-to-AI."
       }
     }
   }

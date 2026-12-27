@@ -115,8 +115,8 @@
     const isCropMode = uiState.tool === 'crop';
     const layout = GelRenderer.computeLayout(gelCvs, appState, isCropMode);
     const pad = 34;
-    const scale = Math.min((vw - pad * 2) / layout.totalW, (vh - pad * 2) / layout.totalH, 3);
-    uiState.zoom = Math.max(0.08, scale);
+    const scale = Math.min((vw - pad * 2) / layout.totalW, (vh - pad * 2) / layout.totalH, 12);
+    uiState.zoom = Math.max(0.25, scale);
     uiState.panX = (vw - layout.totalW * uiState.zoom) / 2;
     uiState.panY = (vh - layout.totalH * uiState.zoom) / 2;
     lastGelOrigin = { gelX: layout.gelX, gelY: layout.gelY, isCrop: isCropMode };
@@ -240,8 +240,8 @@
 
     currentLayout = layout;
 
-    // Live Canvas Dimension Readouts
-    const dimStr = `${layout.totalW} × ${layout.totalH} px`;
+    // Live Canvas Dimension Readouts (True Physical mm)
+    const dimStr = `${ptToMm(layout.totalW).toFixed(1)} × ${ptToMm(layout.totalH).toFixed(1)} mm`;
     $('lblCanvasDim').textContent = dimStr;
     $('stCanvasDim').textContent = `${t('canvasLabel')}: ${dimStr}`;
 
@@ -256,6 +256,7 @@
 
     currentLayout = GelRenderer.renderFigure(mainCtx, gelCvs, rawCroppedCanvas, appState, {
       isExport: false,
+      zoom: uiState.zoom,
       tool: uiState.tool,
       showGrid: uiState.showGrid,
       compareRaw: uiState.compareRaw,
@@ -424,18 +425,23 @@
 
     for (const file of files) {
       try {
-        const { imgObj } = await decodeImageFile(file);
+        const { imgObj, isTiff } = await decodeImageFile(file);
         if (!ImagePipeline.getSource()) {
           ImagePipeline.setSource(imgObj);
           $('emptyState').classList.add('hidden');
           $('stImageInfo').textContent = `${imgObj.fileName} (${imgObj.width}×${imgObj.height}, ${imgObj.bitDepth}-bit)`;
+          updateDocActionButtons();
         }
+        const autoLv = (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75)
+          ? ImagePipeline.computeAutoLevelsForImage(imgObj)
+          : null;
 
         if (pendingReplaceChannelId) {
           const ch = appState.multichannel.channels.find(c => c.id === pendingReplaceChannelId);
           if (ch) {
             ImagePipeline.setChannelSource(ch.id, imgObj);
             ch.name = file.name.replace(/\.[^.]+$/, '');
+            if (autoLv) { ch.black = autoLv.black; ch.white = autoLv.white; }
           }
           pendingReplaceChannelId = null;
         } else {
@@ -447,8 +453,8 @@
             name: file.name.replace(/\.[^.]+$/, '') || `Ch ${idx + 1}`,
             color: CHANNEL_COLORS[idx % CHANNEL_COLORS.length],
             visible: true,
-            black: 2,
-            white: 95,
+            black: autoLv ? autoLv.black : 2,
+            white: autoLv ? autoLv.white : 95,
             gain: 1.0,
             invert: false,
             offsetX: 0,
@@ -466,6 +472,7 @@
     if (appState.multichannel.channels.length >= 2 && appState.layout.bgColor === '#ffffff') {
       applyBgColor('#000000', false);
     }
+    if (!initialLoadedState) initialLoadedState = JSON.parse(JSON.stringify(appState));
     syncAllUI();
     reprocessAndDraw(true);
     HistoryManager.push(appState);
@@ -501,19 +508,23 @@
 
     for (const file of files) {
       try {
-        const { imgObj } = await decodeImageFile(file);
+        const { imgObj, isTiff } = await decodeImageFile(file);
         if (!ImagePipeline.getSource()) {
           ImagePipeline.setSource(imgObj);
           $('emptyState').classList.add('hidden');
           $('stImageInfo').textContent = `${imgObj.fileName} (${imgObj.width}×${imgObj.height}, ${imgObj.bitDepth}-bit)`;
           updateDocActionButtons();
         }
+        const autoLv = (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75)
+          ? ImagePipeline.computeAutoLevelsForImage(imgObj)
+          : null;
         const cleanTitle = file.name.replace(/\.[^.]+$/, '') || `Blot ${appState.wbStack.panels.length + 1}`;
         if (pendingReplaceWbPanelId) {
           const p = appState.wbStack.panels.find(x => x.id === pendingReplaceWbPanelId);
           if (p) {
             ImagePipeline.setWbSource(p.id, imgObj);
             if (!p.title || /^Blot \d+$/i.test(p.title)) p.title = cleanTitle;
+            if (autoLv && p.adjust) { p.adjust.black = autoLv.black; p.adjust.white = autoLv.white; }
           }
           pendingReplaceWbPanelId = null;
         } else {
@@ -521,6 +532,7 @@
           ImagePipeline.setWbSource(id, imgObj);
           const adj = createDefaultAdjust();
           adj.channel = imgObj.isGrayscale ? 'lum' : 'orig';
+          if (autoLv) { adj.black = autoLv.black; adj.white = autoLv.white; }
           appState.wbStack.panels.push({
             id,
             title: cleanTitle,
@@ -538,6 +550,7 @@
 
     appState.wbStack.enabled = true;
     appState.multichannel.enabled = false;
+    if (!initialLoadedState) initialLoadedState = JSON.parse(JSON.stringify(appState));
     syncAllUI();
     reprocessAndDraw(true);
     HistoryManager.push(appState, t('histWbAdd'));
@@ -624,7 +637,7 @@
     } else {
       ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
       if (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75) {
-        const auto = ImagePipeline.computeAutoLevels();
+        const auto = ImagePipeline.computeAutoLevelsForImage(imgObj);
         appState.adjust.black = auto.black;
         appState.adjust.white = auto.white;
       }
@@ -694,8 +707,13 @@
 
     const def = createDefaultState();
     appState = Object.assign(def, proj.state);
+    appState.layout = Object.assign(def.layout, appState.layout || {});
     appState.markerRef = Object.assign(createDefaultMarkerRef(), appState.markerRef || {});
     appState.wbStack = Object.assign(def.wbStack, appState.wbStack || {});
+    // Backward compatibility for pre-v4 pixel-unit projects
+    if (appState.wbStack.targetWidth && !appState.wbStack.targetWidthMm) {
+      appState.wbStack.targetWidthMm = Math.max(25, Math.min(180, Math.round(appState.wbStack.targetWidth / 8)));
+    }
     uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
     uiState.selectedAnnoId = null;
     uiState.selectedRoiId = null;
@@ -736,10 +754,10 @@
   }
 
   function getWbPanelRenderedSize(panel) {
-    const uW = appState.wbStack.targetWidth || 440;
+    const uWMm = appState.wbStack.targetWidthMm || 45;
     const ratio = getWbPanelCropAspect(panel);
-    if (!ratio) return { w: uW, h: 120 };
-    return { w: uW, h: Math.max(24, Math.round(uW / ratio)) };
+    if (!ratio) return { wMm: uWMm, hMm: 14.0 };
+    return { wMm: +uWMm.toFixed(1), hMm: +Math.max(4, uWMm / ratio).toFixed(1) };
   }
 
   function computeUniformCropForPanel(panel, targetRatio) {
@@ -779,7 +797,7 @@
     HistoryManager.push(appState, t('histWbUniformCrop'));
     fitView();
     const sz = getWbPanelRenderedSize(active);
-    toast(t('wbMatchHeightToast').replace('{w}', String(sz.w)).replace('{h}', String(sz.h)));
+    toast(t('wbMatchHeightToast').replace('{w}', sz.wMm.toFixed(1)).replace('{h}', sz.hMm.toFixed(1)));
   }
 
   function copyCropToAllWbStrips() {
@@ -929,19 +947,27 @@
     document.querySelectorAll('#presetGrid .preset-chip').forEach(b => b.classList.toggle('active', b.dataset.preset === a.preset));
 
     const lay = appState.layout;
+    if ($('slPrintWidthMm')) {
+      const effW = appState.wbStack?.enabled ? (appState.wbStack.targetWidthMm || 45) : (lay.printWidthMm || 65);
+      $('slPrintWidthMm').value = effW;
+      $('valPrintWidthMm').textContent = effW + ' mm';
+      document.querySelectorAll('#printWidthPresets .btn[data-pw]').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.pw) === Math.round(effW));
+      });
+    }
     document.querySelectorAll('#canvasModeSeg .seg-btn').forEach(b => {
       b.classList.toggle('active', (b.dataset.cmode === 'auto') === !!lay.autoMargin);
     });
     $('autoPaddingRow').style.display = lay.autoMargin ? 'block' : 'none';
     $('manualMarginsRow').style.display = lay.autoMargin ? 'none' : 'block';
-    $('slExtraPad').value = lay.extraPadding ?? 16;
-    $('valExtraPad').textContent = (lay.extraPadding ?? 16) + 'px';
-    $('numMarginT').value = lay.marginTop;
-    $('numMarginB').value = lay.marginBottom;
-    $('numMarginL').value = lay.marginLeft;
-    $('numMarginR').value = lay.marginRight;
+    $('slExtraPad').value = lay.extraPadding ?? 6;
+    $('valExtraPad').textContent = (lay.extraPadding ?? 6) + ' pt';
+    $('numMarginT').value = Math.round(lay.marginTop);
+    $('numMarginB').value = Math.round(lay.marginBottom);
+    $('numMarginL').value = Math.round(lay.marginLeft);
+    $('numMarginR').value = Math.round(lay.marginRight);
     $('slBorderWidth').value = lay.borderWidth;
-    $('valBorderWidth').textContent = lay.borderWidth + 'px';
+    $('valBorderWidth').textContent = Number(lay.borderWidth).toFixed(2).replace(/\.00$/, '') + ' pt';
     $('clrBorder').value = lay.borderColor;
     $('selFont').value = lay.fontFamily;
     document.querySelectorAll('#bgModeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bg === lay.bgColor));
@@ -952,8 +978,8 @@
     $('chkMcEnabled').checked = !!mc.enabled;
     $('selMcLayout').value = mc.layout || 'horizontal';
     $('selMcBlend').value = mc.blend || 'screen';
-    $('slMcGap').value = mc.gap ?? 18;
-    $('valMcGap').textContent = (mc.gap ?? 18) + 'px';
+    $('slMcGap').value = mc.gap ?? 6;
+    $('valMcGap').textContent = (mc.gap ?? 6) + ' pt';
     $('chkMcShowMerge').checked = !!mc.showMerge;
     $('chkMcShowTitles').checked = !!mc.showTitles;
 
@@ -1073,18 +1099,22 @@
     const wb = appState.wbStack;
     if (!wb || !$('chkWbEnabled')) return;
     $('chkWbEnabled').checked = !!wb.enabled;
-    $('slWbWidth').value = wb.targetWidth || 440;
-    $('valWbWidth').textContent = (wb.targetWidth || 440) + 'px';
-    $('slWbGap').value = wb.gap ?? 28;
-    $('valWbGap').textContent = (wb.gap ?? 28) + 'px';
+    const wbW = wb.targetWidthMm || 45;
+    $('slWbWidth').value = wbW;
+    $('valWbWidth').textContent = wbW + ' mm';
+    document.querySelectorAll('#wbWidthPresets .btn[data-wbw]').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.wbw) === Math.round(wbW));
+    });
+    $('slWbGap').value = wb.gap ?? 6;
+    $('valWbGap').textContent = (wb.gap ?? 6) + ' pt';
     $('selWbTitlePos').value = wb.titlePos || 'bottom';
-    $('slWbTitleFs').value = wb.titleFontSize || 16;
-    $('valWbTitleFs').textContent = (wb.titleFontSize || 16) + 'px';
+    $('slWbTitleFs').value = wb.titleFontSize || 7;
+    $('valWbTitleFs').textContent = (wb.titleFontSize || 7) + ' pt';
     $('chkWbTitleBold').checked = !!wb.titleBold;
     $('slWbTitleOx').value = wb.titleOffsetX || 0;
-    $('valWbTitleOx').textContent = Math.round(wb.titleOffsetX || 0) + 'px';
+    $('valWbTitleOx').textContent = +(wb.titleOffsetX || 0).toFixed(1) + 'pt';
     $('slWbTitleOy').value = wb.titleOffsetY || 0;
-    $('valWbTitleOy').textContent = Math.round(wb.titleOffsetY || 0) + 'px';
+    $('valWbTitleOy').textContent = +(wb.titleOffsetY || 0).toFixed(1) + 'pt';
     $('chkWbUnitTopOnly').checked = wb.unitTopOnly !== false;
     $('chkWbLockAspect').checked = !!wb.lockCropAspect;
 
@@ -1099,10 +1129,10 @@
       wb.activePanelId = wb.panels[0].id;
     }
 
-    // Check if all visible panels have matching rendered heights (within 2px tolerance)
+    // Check if all visible panels have matching physical heights (within 0.4 mm tolerance)
     const visSizes = wb.panels.filter(p => p.visible !== false).map(p => getWbPanelRenderedSize(p));
-    const refH = visSizes.length ? visSizes[0].h : 0;
-    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.h - refH) <= 2);
+    const refH = visSizes.length ? visSizes[0].hMm : 0;
+    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.hMm - refH) <= 0.4);
 
     wb.panels.forEach((p, idx) => {
       const isActive = p.id === wb.activePanelId;
@@ -1128,7 +1158,7 @@
           <button class="btn btn-sm" data-r="rep">${t('mcReplace')}</button>
         </div>
         <div class="wb-card-meta">
-          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.w} × ${sz.h} px</span>
+          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.wMm.toFixed(1)} × ${sz.hMm.toFixed(1)} mm</span>
           ${hasRef ? `<label style="display:flex;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;color:var(--teal)" title="${t('mkRefToggleTip')}"><input type="checkbox" ${refOn ? 'checked' : ''} data-r="refvis">${t('mkRefEnable')}</label>` : ''}
         </div>
       `;
@@ -1220,24 +1250,24 @@
       $('txtLaneNames').value = l.labels.slice(0, l.count).join(', ');
     }
     $('slLaneFont').value = l.fontSize;
-    $('valLaneFont').textContent = l.fontSize + 'px';
+    $('valLaneFont').textContent = l.fontSize + ' pt';
     $('chkLaneBold').checked = l.bold;
     $('slLaneOffsetY').value = l.offsetY || 0;
-    $('valLaneOffsetY').textContent = Math.round(l.offsetY || 0) + 'px';
+    $('valLaneOffsetY').textContent = +(l.offsetY || 0).toFixed(1) + 'pt';
     $('chkLaneGuides').checked = !!l.showGuides;
     document.querySelectorAll('#laneAlignModeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.amode === (l.alignMode || 'single')));
     document.querySelectorAll('#laneAngleSeg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.angle) === l.angle));
 
     const mx = appState.matrix;
     $('chkMatrixEnabled').checked = !!mx.enabled;
-    $('slMxFont').value = mx.fontSize || 13;
-    $('valMxFont').textContent = (mx.fontSize || 13) + 'px';
-    $('slMxRowH').value = mx.rowHeight || 22;
-    $('valMxRowH').textContent = (mx.rowHeight || 22) + 'px';
+    $('slMxFont').value = mx.fontSize || 7;
+    $('valMxFont').textContent = (mx.fontSize || 7) + 'pt';
+    $('slMxRowH').value = mx.rowHeight || 10;
+    $('valMxRowH').textContent = (mx.rowHeight || 10) + 'pt';
     $('slMxOffsetY').value = mx.offsetY || 0;
-    $('valMxOffsetY').textContent = Math.round(mx.offsetY || 0) + 'px';
+    $('valMxOffsetY').textContent = +(mx.offsetY || 0).toFixed(1) + 'pt';
     $('slMxTitleX').value = mx.titleOffsetX || 0;
-    $('valMxTitleX').textContent = Math.round(mx.titleOffsetX || 0) + 'px';
+    $('valMxTitleX').textContent = +(mx.titleOffsetX || 0).toFixed(1) + 'pt';
     $('chkMxDivider').checked = mx.showDivider !== false;
     $('chkMxRowLines').checked = !!mx.showRowLines;
     $('selMxAlign').value = mx.titleAlign || 'right';
@@ -1586,147 +1616,6 @@
     });
   }
 
-  function syncWbStackUI() {
-    const wb = appState.wbStack;
-    if (!wb || !$('chkWbEnabled')) return;
-    $('chkWbEnabled').checked = !!wb.enabled;
-    $('slWbWidth').value = wb.targetWidth || 440;
-    $('valWbWidth').textContent = (wb.targetWidth || 440) + 'px';
-    $('slWbGap').value = wb.gap ?? 28;
-    $('valWbGap').textContent = (wb.gap ?? 28) + 'px';
-    $('selWbTitlePos').value = wb.titlePos || 'bottom';
-    $('slWbTitleFs').value = wb.titleFontSize || 16;
-    $('valWbTitleFs').textContent = (wb.titleFontSize || 16) + 'px';
-    $('chkWbTitleBold').checked = !!wb.titleBold;
-    $('slWbTitleOx').value = wb.titleOffsetX || 0;
-    $('valWbTitleOx').textContent = Math.round(wb.titleOffsetX || 0) + 'px';
-    $('slWbTitleOy').value = wb.titleOffsetY || 0;
-    $('valWbTitleOy').textContent = Math.round(wb.titleOffsetY || 0) + 'px';
-    $('chkWbUnitTopOnly').checked = wb.unitTopOnly !== false;
-    $('chkWbLockAspect').checked = !!wb.lockCropAspect;
-
-    const wrap = $('wbPanelListWrap');
-    wrap.innerHTML = '';
-    if (!wb.panels.length) {
-      wrap.innerHTML = `<div class="section"><div class="section-note" style="margin:0">${t('wbEmptyTip')}</div></div>`;
-      return;
-    }
-
-    if (!wb.panels.some(p => p.id === wb.activePanelId)) {
-      wb.activePanelId = wb.panels[0].id;
-    }
-
-    // Check if all visible panels have matching rendered heights (within 2px tolerance)
-    const visSizes = wb.panels.filter(p => p.visible !== false).map(p => getWbPanelRenderedSize(p));
-    const refH = visSizes.length ? visSizes[0].h : 0;
-    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.h - refH) <= 2);
-
-    wb.panels.forEach((p, idx) => {
-      const isActive = p.id === wb.activePanelId;
-      const hasRef = !!ImagePipeline.getMarkerRefSource(p.id);
-      const refOn = hasRef && p.markerRef && p.markerRef.enabled;
-      const sz = getWbPanelRenderedSize(p);
-
-      const card = document.createElement('div');
-      card.className = 'wb-panel-card' + (isActive ? ' active' : '') + (p.visible === false ? ' disabled' : '');
-      card.innerHTML = `
-        <div class="wb-card-head">
-          <input type="checkbox" ${p.visible !== false ? 'checked' : ''} data-r="vis" title="${t('wbVisibleTip')}">
-          <span class="wb-card-idx">#${idx + 1}</span>
-          <input type="text" value="${escapeAttr(p.title || '')}" placeholder="${escapeAttr(t('wbTitlePh'))}" data-r="title">
-          <button class="mx-mini-btn" data-r="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
-          <button class="mx-mini-btn" data-r="dn" ${idx === wb.panels.length - 1 ? 'disabled' : ''}>↓</button>
-          <button class="mx-mini-btn danger" data-r="del">✕</button>
-        </div>
-        <div class="wb-card-actions">
-          <button class="btn btn-sm" data-r="adj">${t('wbActAdjust')}</button>
-          <button class="btn btn-sm" data-r="crop">${t('wbActCrop')}</button>
-          <button class="btn btn-sm ${refOn ? 'active' : ''}" data-r="mkref" title="${t('mkRefBtnTip')}">${hasRef ? t('wbActMkRefOn') : t('wbActMkRef')}</button>
-          <button class="btn btn-sm" data-r="rep">${t('mcReplace')}</button>
-        </div>
-        <div class="wb-card-meta">
-          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.w} × ${sz.h} px</span>
-          ${hasRef ? `<label style="display:flex;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;color:var(--teal)" title="${t('mkRefToggleTip')}"><input type="checkbox" ${refOn ? 'checked' : ''} data-r="refvis">${t('mkRefEnable')}</label>` : ''}
-        </div>
-      `;
-
-      const selectThisPanel = () => {
-        if (wb.activePanelId !== p.id) {
-          wb.activePanelId = p.id;
-          uiState.activeMarkerId = (p.markers && p.markers[0]?.id) || null;
-          syncAdjustUI();
-          syncWbStackUI();
-          renderMarkerEditor();
-          reprocessAndDraw(false);
-        }
-      };
-
-      card.addEventListener('click', (e) => {
-        if (['INPUT', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return;
-        selectThisPanel();
-      });
-      card.querySelector('[data-r="vis"]').addEventListener('change', (e) => {
-        p.visible = e.target.checked;
-        syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab'));
-      });
-      const titleInp = card.querySelector('[data-r="title"]');
-      const syncTitle = () => { p.title = titleInp.value; requestDraw(); };
-      titleInp.addEventListener('focus', selectThisPanel);
-      titleInp.addEventListener('input', (e) => { if (!e.isComposing) syncTitle(); });
-      titleInp.addEventListener('compositionend', syncTitle);
-      titleInp.addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
-
-      card.querySelector('[data-r="up"]').addEventListener('click', () => {
-        if (idx > 0) { [wb.panels[idx - 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx - 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
-      });
-      card.querySelector('[data-r="dn"]').addEventListener('click', () => {
-        if (idx < wb.panels.length - 1) { [wb.panels[idx + 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx + 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
-      });
-      card.querySelector('[data-r="del"]').addEventListener('click', () => {
-        wb.panels.splice(idx, 1);
-        ImagePipeline.removeWbSource(p.id);
-        ImagePipeline.removeMarkerRefSource(p.id);
-        if (!wb.panels.length) wb.enabled = false;
-        else if (wb.activePanelId === p.id) wb.activePanelId = wb.panels[0].id;
-        syncAllUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('wbStackTab')); fitView();
-      });
-      card.querySelector('[data-r="adj"]').addEventListener('click', () => {
-        selectThisPanel(); switchTab('adjust');
-      });
-      card.querySelector('[data-r="crop"]').addEventListener('click', () => {
-        wb.activePanelId = p.id;
-        syncAdjustUI(); syncWbStackUI();
-        ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
-        setTool('crop');
-      });
-      card.querySelector('[data-r="mkref"]').addEventListener('click', () => {
-        wb.activePanelId = p.id;
-        if (hasRef) {
-          syncAllUI(); switchTab('annotate');
-        } else {
-          pendingMarkerRefKey = p.id;
-          $('markerRefFileInput').click();
-        }
-      });
-      card.querySelector('[data-r="rep"]').addEventListener('click', () => {
-        pendingReplaceWbPanelId = p.id;
-        $('wbPanelFileInput').click();
-      });
-
-      const refVis = card.querySelector('[data-r="refvis"]');
-      if (refVis) {
-        refVis.addEventListener('change', (e) => {
-          if (!p.markerRef) p.markerRef = createDefaultMarkerRef();
-          p.markerRef.enabled = e.target.checked;
-          syncWbStackUI(); renderMarkerEditor(); requestDraw();
-          HistoryManager.push(appState, t('histMarkerRef'));
-        });
-      }
-
-      wrap.appendChild(card);
-    });
-  }
-
   function renderBracketList() {
     const wrap = $('bracketList');
     wrap.innerHTML = '';
@@ -1839,14 +1728,14 @@
           <input type="checkbox" id="mkShowUnit" ${mk.showUnitHeader ? 'checked' : ''}> ${t('showUnit')}
         </label>
         <div style="display:flex;align-items:center;gap:5px">
-          <input type="number" id="mkFontSz" min="8" max="28" value="${mk.fontSize || 13}" style="width:48px">
+          <input type="number" id="mkFontSz" min="4" max="18" step="0.5" value="${mk.fontSize || 7}" style="width:50px">
           <input type="color" id="mkColor" value="${mk.color || '#111111'}">
         </div>
       </div>
       <div class="ctrl-row">
         <span class="ctrl-label">${t('markerOffsetX')}</span>
-        <input type="range" id="mkOffsetX" min="-15" max="60" step="1" value="${mk.offsetX || 0}">
-        <span class="ctrl-val" id="mkOffsetXVal" style="min-width:34px">${Math.round(mk.offsetX || 0)}px</span>
+        <input type="range" id="mkOffsetX" min="-8" max="30" step="0.5" value="${mk.offsetX || 0}">
+        <span class="ctrl-val" id="mkOffsetXVal" style="min-width:34px">${+(mk.offsetX || 0).toFixed(1)}pt</span>
         <button class="btn btn-sm" id="mkResetPos" title="${t('resetPos')}">↺</button>
       </div>
       <div class="item-list" id="mkBandsList" style="margin-bottom:6px"></div>
@@ -1876,11 +1765,11 @@
     $('mkSideR').addEventListener('click', () => { mk.side = 'right'; HistoryManager.push(appState); renderMarkerEditor(); requestDraw(); });
     $('mkUnitInp').addEventListener('input', (e) => { mk.unit = e.target.value; renderAnalysisPanels(); requestDraw(); });
     $('mkShowUnit').addEventListener('change', (e) => { mk.showUnitHeader = e.target.checked; requestDraw(); });
-    $('mkFontSz').addEventListener('input', (e) => { mk.fontSize = Math.max(8, parseInt(e.target.value) || 13); requestDraw(); });
+    $('mkFontSz').addEventListener('input', (e) => { mk.fontSize = Math.max(4, parseFloat(e.target.value) || 7); requestDraw(); });
     $('mkColor').addEventListener('input', (e) => { mk.color = e.target.value; requestDraw(); });
     $('mkOffsetX').addEventListener('input', (e) => {
-      mk.offsetX = parseInt(e.target.value) || 0;
-      $('mkOffsetXVal').textContent = mk.offsetX + 'px';
+      mk.offsetX = parseFloat(e.target.value) || 0;
+      $('mkOffsetXVal').textContent = mk.offsetX + 'pt';
       requestDraw();
     });
     $('mkOffsetX').addEventListener('change', () => HistoryManager.push(appState));
@@ -1955,7 +1844,7 @@
         </div>
         <div class="ctrl-row">
           <span class="ctrl-label">${t('fontSize')}</span>
-          <input type="number" id="anFontInp" min="8" max="42" value="${an.fontSize || 14}" style="width:60px">
+          <input type="number" id="anFontInp" min="4" max="24" step="0.5" value="${an.fontSize || 7}" style="width:56px">
           <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer">
             <input type="checkbox" id="anBoldChk" ${an.bold ? 'checked' : ''}> ${t('bold')}
           </label>
@@ -1975,7 +1864,7 @@
         <input type="color" id="anColorInp" value="${an.color || '#ef4444'}">
         ${hasStroke ? `
           <span class="ctrl-label">${t('strokeWidth')}</span>
-          <input type="number" id="anSwInp" min="1" max="8" step="0.5" value="${an.strokeWidth || 2}" style="width:50px">
+          <input type="number" id="anSwInp" min="0.25" max="4" step="0.25" value="${an.strokeWidth || 1}" style="width:54px">
           <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
             <input type="checkbox" id="anDashChk" ${an.dashed ? 'checked' : ''}> ${t('dashed')}
           </label>` : ''}
@@ -1988,7 +1877,7 @@
     });
     if (hasText) {
       $('anTextInp').addEventListener('input', (e) => { an.text = e.target.value; requestDraw(); });
-      $('anFontInp').addEventListener('input', (e) => { an.fontSize = Math.max(8, parseInt(e.target.value) || 14); requestDraw(); });
+      $('anFontInp').addEventListener('input', (e) => { an.fontSize = Math.max(4, parseFloat(e.target.value) || 7); requestDraw(); });
       $('anBoldChk').addEventListener('change', (e) => { an.bold = e.target.checked; requestDraw(); });
     }
     if (hasDir) {
@@ -1998,7 +1887,7 @@
     }
     $('anColorInp').addEventListener('input', (e) => { an.color = e.target.value; requestDraw(); });
     if (hasStroke) {
-      $('anSwInp').addEventListener('input', (e) => { an.strokeWidth = Math.max(0.5, parseFloat(e.target.value) || 2); requestDraw(); });
+      $('anSwInp').addEventListener('input', (e) => { an.strokeWidth = Math.max(0.25, parseFloat(e.target.value) || 1); requestDraw(); });
       $('anDashChk').addEventListener('change', (e) => { an.dashed = e.target.checked; requestDraw(); });
     }
   }
@@ -2596,19 +2485,19 @@
           const isRight = mk.side === 'right';
           const sign = isRight ? 1 : -1;
           const edgeX = (isRight ? gelX + gelW : gelX) + sign * (mk.offsetX || 0);
-          const xMin = isRight ? edgeX - 8 : edgeX - 115;
-          const xMax = isRight ? edgeX + 115 : edgeX + 8;
+          const xMin = isRight ? edgeX - 5 : edgeX - 58;
+          const xMax = isRight ? edgeX + 58 : edgeX + 5;
           if (fx >= xMin && fx <= xMax) {
             for (const mp of panelsForMk) {
               for (const b of mk.bands) {
                 if (b.y < -0.005 || b.y > 1.005) continue;
                 const by = gelY + mp.ry + b.y * mp.rh;
-                if (Math.abs(fy - by) <= Math.max(9, tol)) {
-                  const tickLen = mk.tickLength || 7;
-                  const fs = mk.fontSize || 13;
+                if (Math.abs(fy - by) <= Math.max(4.5, tol)) {
+                  const tickLen = mk.tickLength || 3;
+                  const fs = mk.fontSize || 7;
                   const tw = GelRenderer.measureTextW(b.label || String(b.value), `bold ${fs}px ${fontFam}`);
-                  const bx = isRight ? (edgeX - 2) : (edgeX - tickLen - 7 - tw);
-                  const bw = tickLen + tw + 10;
+                  const bx = isRight ? (edgeX - 1.5) : (edgeX - tickLen - 3.5 - tw);
+                  const bw = tickLen + tw + 5;
                   return { kind: 'markerBand', marker: mk, band: b, panel: mp, wbPanelId, box: { x: bx, y: by - fs * 0.65, w: bw, h: fs * 1.3 } };
                 }
               }
@@ -2844,7 +2733,7 @@
 
     const defaultCol = appState.layout.bgColor === '#000000' ? '#facc15' : '#dc2626';
     if (uiState.tool === 'arrow' || uiState.tool === 'rect') {
-      const an = { id: uid('an'), type: uiState.tool, x: nx, y: ny, x2: nx, y2: ny, color: defaultCol, strokeWidth: 2, dashed: uiState.tool === 'rect' };
+      const an = { id: uid('an'), type: uiState.tool, x: nx, y: ny, x2: nx, y2: ny, color: defaultCol, strokeWidth: 1.0, dashed: uiState.tool === 'rect' };
       appState.annotations.push(an); uiState.selectedAnnoId = an.id;
       drag = { kind: 'annoEnd2', anno: an, isNew: true };
       renderAnnoInspector(); requestDraw(); return;
@@ -2856,20 +2745,20 @@
         x: Math.max(0.02, Math.min(0.98, nx)), y: Math.max(0.02, Math.min(0.98, ny)),
         x2: onRight ? 1.04 : -0.04, y2: Math.max(0.02, Math.min(0.98, ny)),
         text: currentLang === 'zh' ? '目标蛋白' : 'Target',
-        color: appState.layout.textColor || '#111111', strokeWidth: 1.8, fontSize: 13, bold: true
+        color: appState.layout.textColor || '#111111', strokeWidth: 0.9, fontSize: 7, bold: true
       };
       appState.annotations.push(an); uiState.selectedAnnoId = an.id;
       HistoryManager.push(appState, `${t('histAnnoAdd')}: Pointer`); switchTab('annotate'); renderAnnoInspector(); setTool('select'); requestDraw(); return;
     }
     if (uiState.tool === 'triangle') {
-      const an = { id: uid('an'), type: 'triangle', x: nx, y: ny, dir: 'right', color: defaultCol, strokeWidth: 2 };
+      const an = { id: uid('an'), type: 'triangle', x: nx, y: ny, dir: 'right', color: defaultCol, strokeWidth: 1.0 };
       appState.annotations.push(an); uiState.selectedAnnoId = an.id;
       HistoryManager.push(appState, `${t('histAnnoAdd')}: Triangle`); switchTab('annotate'); renderAnnoInspector(); requestDraw(); return;
     }
     if (uiState.tool === 'text') {
       const txt = prompt(currentLang === 'zh' ? '输入文字标签：' : 'Enter text label:', 'Label');
       if (txt && txt.trim()) {
-        const an = { id: uid('an'), type: 'text', x: nx, y: ny, text: txt.trim(), color: appState.layout.textColor || '#111111', fontSize: 15, bold: true };
+        const an = { id: uid('an'), type: 'text', x: nx, y: ny, text: txt.trim(), color: appState.layout.textColor || '#111111', fontSize: 7.5, bold: true };
         appState.annotations.push(an); uiState.selectedAnnoId = an.id;
         HistoryManager.push(appState, `${t('histAnnoAdd')}: ${txt.trim()}`); switchTab('annotate'); renderAnnoInspector(); requestDraw();
       }
@@ -2990,36 +2879,36 @@
     if (drag.kind === 'matrixTitle') {
       const dxPx = (pt.x - gelX) - drag.startGelX;
       const dyPx = (pt.y - gelY) - drag.startGelY;
-      appState.matrix.titleOffsetX = Math.max(-80, Math.min(80, Math.round(drag.origTitleOffsetX + dxPx)));
-      appState.matrix.offsetY = Math.max(-80, Math.min(80, Math.round(drag.origOffsetY + dyPx)));
+      appState.matrix.titleOffsetX = Math.max(-40, Math.min(40, Math.round((drag.origTitleOffsetX + dxPx) * 2) / 2));
+      appState.matrix.offsetY = Math.max(-30, Math.min(30, Math.round((drag.origOffsetY + dyPx) * 2) / 2));
       $('slMxTitleX').value = appState.matrix.titleOffsetX;
-      $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'px';
+      $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'pt';
       $('slMxOffsetY').value = appState.matrix.offsetY;
-      $('valMxOffsetY').textContent = appState.matrix.offsetY + 'px';
+      $('valMxOffsetY').textContent = appState.matrix.offsetY + 'pt';
       requestDraw(); return;
     }
     if (drag.kind === 'bracket') {
-      drag.bracket.offsetX = Math.round(drag.origOffX + ((pt.x - gelX) - drag.startGelX));
-      drag.bracket.offsetY = Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY));
+      drag.bracket.offsetX = Math.round((drag.origOffX + ((pt.x - gelX) - drag.startGelX)) * 2) / 2;
+      drag.bracket.offsetY = Math.round((drag.origOffY + ((pt.y - gelY) - drag.startGelY)) * 2) / 2;
       requestDraw(); return;
     }
     if (drag.kind === 'mcTitle') {
-      appState.multichannel.titleOffsetY = Math.max(-50, Math.min(40, Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY))));
+      appState.multichannel.titleOffsetY = Math.max(-25, Math.min(20, Math.round((drag.origOffY + ((pt.y - gelY) - drag.startGelY)) * 2) / 2));
       requestDraw(); return;
     }
     if (drag.kind === 'wbTitle') {
       const dxPx = (pt.x - gelX) - drag.startGelX;
       const dyPx = (pt.y - gelY) - drag.startGelY;
-      if (Math.hypot(dxPx, dyPx) > 2) drag.dragged = true;
-      appState.wbStack.titleOffsetX = Math.max(-160, Math.min(160, Math.round(drag.origOffX + dxPx)));
-      appState.wbStack.titleOffsetY = Math.max(-80, Math.min(80, Math.round(drag.origOffY + dyPx)));
-      if ($('slWbTitleOx')) { $('slWbTitleOx').value = appState.wbStack.titleOffsetX; $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'px'; }
-      if ($('slWbTitleOy')) { $('slWbTitleOy').value = appState.wbStack.titleOffsetY; $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'px'; }
+      if (Math.hypot(dxPx, dyPx) > 1) drag.dragged = true;
+      appState.wbStack.titleOffsetX = Math.max(-60, Math.min(60, Math.round((drag.origOffX + dxPx) * 2) / 2));
+      appState.wbStack.titleOffsetY = Math.max(-40, Math.min(40, Math.round((drag.origOffY + dyPx) * 2) / 2));
+      if ($('slWbTitleOx')) { $('slWbTitleOx').value = appState.wbStack.titleOffsetX; $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'pt'; }
+      if ($('slWbTitleOy')) { $('slWbTitleOy').value = appState.wbStack.titleOffsetY; $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'pt'; }
       requestDraw(); return;
     }
     if (drag.kind === 'markerUnit') {
-      drag.marker.unitOffsetX = Math.round(drag.origOffX + ((pt.x - gelX) - drag.startGelX));
-      drag.marker.unitOffsetY = Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY));
+      drag.marker.unitOffsetX = Math.round((drag.origOffX + ((pt.x - gelX) - drag.startGelX)) * 2) / 2;
+      drag.marker.unitOffsetY = Math.round((drag.origOffY + ((pt.y - gelY) - drag.startGelY)) * 2) / 2;
       requestDraw(); return;
     }
     if (drag.kind === 'markerBand') {
@@ -3298,7 +3187,7 @@
     e.preventDefault();
     const rect = mainCanvas.getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
-    const nextZoom = Math.max(0.08, Math.min(8, uiState.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    const nextZoom = Math.max(0.25, Math.min(24, uiState.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     const ratio = nextZoom / uiState.zoom;
     uiState.panX = sx - (sx - uiState.panX) * ratio;
     uiState.panY = sy - (sy - uiState.panY) * ratio;
@@ -3357,8 +3246,18 @@
       e.preventDefault(); dragCounter = 0; $('dropOverlay').classList.remove('visible');
       const files = e.dataTransfer?.files;
       if (!files || !files.length) return;
-      // Dropping multiple image files at once automatically launches Multi-Channel Fluorescence Merge!
-      if (files.length >= 2 && Array.from(files).every(f => !f.name.endsWith('.json'))) {
+      const fileArr = Array.from(files);
+      const hasJson = fileArr.some(f => f.name.toLowerCase().endsWith('.json'));
+      if (hasJson) {
+        loadFile(fileArr.find(f => f.name.toLowerCase().endsWith('.json')));
+        return;
+      }
+      const inWbMode = $('pane-wbstack')?.classList.contains('active') || appState.wbStack.enabled;
+      const inMcMode = $('pane-channels')?.classList.contains('active') || appState.multichannel.enabled;
+      if (inWbMode) {
+        addWbPanelFiles(files);
+        switchTab('wbstack');
+      } else if (inMcMode || fileArr.length >= 2) {
         addChannelFiles(files);
         switchTab('channels');
       } else {
@@ -3445,15 +3344,15 @@
     $('btnBackHome').addEventListener('click', promptBackHome);
     $('brandHomeTrigger').addEventListener('click', promptBackHome);
 
-    $('btnZoomIn').addEventListener('click', () => { uiState.zoom = Math.min(8, uiState.zoom * 1.2); updateZoomDisplay(); requestDraw(); });
-    $('btnZoomOut').addEventListener('click', () => { uiState.zoom = Math.max(0.08, uiState.zoom / 1.2); updateZoomDisplay(); requestDraw(); });
+    $('btnZoomIn').addEventListener('click', () => { uiState.zoom = Math.min(24, uiState.zoom * 1.2); updateZoomDisplay(); requestDraw(); });
+    $('btnZoomOut').addEventListener('click', () => { uiState.zoom = Math.max(0.25, uiState.zoom / 1.2); updateZoomDisplay(); requestDraw(); });
     $('btnZoomFit').addEventListener('click', fitView);
     $('btnCompare').addEventListener('click', () => { uiState.compareRaw = !uiState.compareRaw; $('btnCompare').classList.toggle('active', uiState.compareRaw); requestDraw(); });
 
-    // Quick Copy PNG & Copy Vector to AI!
+    // Quick Copy PNG (300 DPI) & Copy Vector to AI!
     $('btnCopyQuick').addEventListener('click', async () => {
       if (!ImagePipeline.getSource()) return;
-      try { await GelExporter.copyPngToClipboard(appState, 2); toast(t('copiedImgToast')); }
+      try { await GelExporter.copyPngToClipboard(appState, 300); toast(t('copiedImgToast')); }
       catch (err) { toast('Copy failed: ' + err.message, 3000); }
     });
     const doCopyAi = async () => {
@@ -3486,18 +3385,21 @@
 
     $('btnModalDownload').addEventListener('click', async () => {
       const fmt = uiState.exportFormat;
+      const dpi = parseInt($('expScale').value, 10) || 300;
       if (fmt === 'svg') {
         GelExporter.exportSVG(appState);
       } else if (fmt === 'pdf') {
         await GelExporter.exportPDF(appState);
         toast(t('pdfSuccess'), 3200);
       } else {
-        GelExporter.exportBitmap(appState, fmt, parseInt($('expScale').value) || 2, (parseInt($('expQuality').value) || 95) / 100);
+        GelExporter.exportBitmap(appState, fmt, dpi, (parseInt($('expQuality').value) || 95) / 100);
+        if (fmt === 'tiff') toast(t('tiffExportSuccess').replace('{dpi}', String(dpi)), 3200);
       }
       $('exportModal').classList.remove('open');
     });
     $('btnModalCopyImg').addEventListener('click', async () => {
-      try { await GelExporter.copyPngToClipboard(appState, parseInt($('expScale').value) || 2); toast(t('copiedImgToast')); }
+      const dpi = parseInt($('expScale').value, 10) || 300;
+      try { await GelExporter.copyPngToClipboard(appState, dpi); toast(t('copiedImgToast')); }
       catch (err) { toast('Copy failed: ' + err.message); }
     });
     $('btnExportProject').addEventListener('click', () => { GelExporter.saveProject(appState); toast(t('savedProjToast')); });
@@ -3739,9 +3641,10 @@
 
     $('btnAutoLevels').addEventListener('click', () => {
       if (!ImagePipeline.getSource()) return;
-      const auto = ImagePipeline.computeAutoLevels();
-      const adj = getActiveEditTarget(appState).adjust;
-      adj.black = auto.black; adj.white = auto.white;
+      const tgt = getActiveEditTarget(appState);
+      const srcImg = tgt.isWbPanel ? ImagePipeline.getWbSource(tgt.panel.id) : ImagePipeline.getSource();
+      const auto = srcImg ? ImagePipeline.computeAutoLevelsForImage(srcImg) : ImagePipeline.computeAutoLevels();
+      tgt.adjust.black = auto.black; tgt.adjust.white = auto.white;
       syncAdjustUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('autoLevels'));
     });
     $('btnResetAdjust').addEventListener('click', () => {
@@ -3790,9 +3693,31 @@
       });
     });
 
+    // --- PHYSICAL PRINT WIDTH (mm) & CANVAS MARGIN CONTROLS ---
+    const applyPhysicalWidthMm = (val, pushHist = false) => {
+      const mm = Math.max(25, Math.min(180, parseInt(val, 10) || 65));
+      if (appState.wbStack.enabled) {
+        appState.wbStack.targetWidthMm = mm;
+        syncWbStackUI();
+      } else {
+        appState.layout.printWidthMm = mm;
+      }
+      syncAdjustUI();
+      requestDraw();
+      if (pushHist) {
+        fitView();
+        HistoryManager.push(appState, t('printWidthMm'));
+      }
+    };
+    $('slPrintWidthMm').addEventListener('input', (e) => applyPhysicalWidthMm(e.target.value, false));
+    $('slPrintWidthMm').addEventListener('change', () => { HistoryManager.push(appState, t('printWidthMm')); fitView(); });
+    document.querySelectorAll('#printWidthPresets .btn[data-pw]').forEach(btn => {
+      btn.addEventListener('click', () => applyPhysicalWidthMm(btn.dataset.pw, true));
+    });
+
     $('slExtraPad').addEventListener('input', (e) => {
-      appState.layout.extraPadding = parseInt(e.target.value) || 0;
-      $('valExtraPad').textContent = appState.layout.extraPadding + 'px';
+      appState.layout.extraPadding = parseFloat(e.target.value) || 0;
+      $('valExtraPad').textContent = appState.layout.extraPadding + ' pt';
       requestDraw();
     });
     $('slExtraPad').addEventListener('change', () => HistoryManager.push(appState));
@@ -3800,22 +3725,22 @@
     ['T', 'B', 'L', 'R'].forEach((k, idx) => {
       const prop = ['marginTop', 'marginBottom', 'marginLeft', 'marginRight'][idx];
       $('numMargin' + k).addEventListener('input', (e) => {
-        appState.layout[prop] = Math.max(0, parseInt(e.target.value) || 0);
+        appState.layout[prop] = Math.max(0, parseFloat(e.target.value) || 0);
         requestDraw();
       });
       $('numMargin' + k).addEventListener('change', () => HistoryManager.push(appState));
     });
 
     $('btnPadExpand').addEventListener('click', () => {
-      appState.layout.marginTop += 30; appState.layout.marginBottom += 30;
-      appState.layout.marginLeft += 30; appState.layout.marginRight += 30;
+      appState.layout.marginTop += 10; appState.layout.marginBottom += 10;
+      appState.layout.marginLeft += 10; appState.layout.marginRight += 10;
       syncAdjustUI(); requestDraw(); HistoryManager.push(appState);
     });
     $('btnPadShrink').addEventListener('click', () => {
-      appState.layout.marginTop = Math.max(0, appState.layout.marginTop - 20);
-      appState.layout.marginBottom = Math.max(0, appState.layout.marginBottom - 20);
-      appState.layout.marginLeft = Math.max(0, appState.layout.marginLeft - 20);
-      appState.layout.marginRight = Math.max(0, appState.layout.marginRight - 20);
+      appState.layout.marginTop = Math.max(0, appState.layout.marginTop - 6);
+      appState.layout.marginBottom = Math.max(0, appState.layout.marginBottom - 6);
+      appState.layout.marginLeft = Math.max(0, appState.layout.marginLeft - 6);
+      appState.layout.marginRight = Math.max(0, appState.layout.marginRight - 6);
       syncAdjustUI(); requestDraw(); HistoryManager.push(appState);
     });
     $('btnFitAllManual').addEventListener('click', () => {
@@ -3832,7 +3757,7 @@
     document.querySelectorAll('#bgModeSeg .seg-btn').forEach(btn => {
       btn.addEventListener('click', () => { applyBgColor(btn.dataset.bg, true); syncAllUI(); requestDraw(); });
     });
-    $('slBorderWidth').addEventListener('input', (e) => { appState.layout.borderWidth = parseFloat(e.target.value); $('valBorderWidth').textContent = appState.layout.borderWidth + 'px'; requestDraw(); });
+    $('slBorderWidth').addEventListener('input', (e) => { appState.layout.borderWidth = parseFloat(e.target.value); $('valBorderWidth').textContent = Number(appState.layout.borderWidth).toFixed(2).replace(/\.00$/, '') + ' pt'; requestDraw(); });
     $('clrBorder').addEventListener('input', (e) => { appState.layout.borderColor = e.target.value; requestDraw(); });
     $('selFont').addEventListener('change', (e) => { appState.layout.fontFamily = e.target.value; requestDraw(); });
 
@@ -3851,14 +3776,19 @@
     $('wbPanelFileInput').addEventListener('change', (e) => { if (e.target.files?.length) addWbPanelFiles(e.target.files); e.target.value = ''; });
     $('btnWbDemo').addEventListener('click', () => loadDemo('wbstack'));
     $('slWbWidth').addEventListener('input', (e) => {
-      appState.wbStack.targetWidth = parseInt(e.target.value, 10) || 440;
-      $('valWbWidth').textContent = appState.wbStack.targetWidth + 'px';
-      syncWbStackUI(); requestDraw();
+      appState.wbStack.targetWidthMm = parseInt(e.target.value, 10) || 45;
+      syncWbStackUI(); syncAdjustUI(); requestDraw();
     });
-    $('slWbWidth').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+    $('slWbWidth').addEventListener('change', () => { HistoryManager.push(appState, t('wbStackTab')); fitView(); });
+    document.querySelectorAll('#wbWidthPresets .btn[data-wbw]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.wbStack.targetWidthMm = parseInt(btn.dataset.wbw, 10) || 45;
+        syncWbStackUI(); syncAdjustUI(); requestDraw(); fitView(); HistoryManager.push(appState, t('wbStackTab'));
+      });
+    });
     $('slWbGap').addEventListener('input', (e) => {
-      appState.wbStack.gap = parseInt(e.target.value, 10) || 0;
-      $('valWbGap').textContent = appState.wbStack.gap + 'px';
+      appState.wbStack.gap = parseFloat(e.target.value) || 0;
+      $('valWbGap').textContent = appState.wbStack.gap + ' pt';
       requestDraw();
     });
     $('slWbGap').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
@@ -3869,8 +3799,8 @@
       syncWbStackUI(); HistoryManager.push(appState, t('wbStackTab')); requestDraw();
     });
     $('slWbTitleFs').addEventListener('input', (e) => {
-      appState.wbStack.titleFontSize = parseInt(e.target.value, 10) || 16;
-      $('valWbTitleFs').textContent = appState.wbStack.titleFontSize + 'px';
+      appState.wbStack.titleFontSize = parseFloat(e.target.value) || 7;
+      $('valWbTitleFs').textContent = appState.wbStack.titleFontSize + ' pt';
       requestDraw();
     });
     $('slWbTitleFs').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
@@ -3879,14 +3809,14 @@
       HistoryManager.push(appState, t('wbStackTab')); requestDraw();
     });
     $('slWbTitleOx').addEventListener('input', (e) => {
-      appState.wbStack.titleOffsetX = parseInt(e.target.value, 10) || 0;
-      $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'px';
+      appState.wbStack.titleOffsetX = parseFloat(e.target.value) || 0;
+      $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'pt';
       requestDraw();
     });
     $('slWbTitleOx').addEventListener('change', () => HistoryManager.push(appState, t('histWbTitlePos')));
     $('slWbTitleOy').addEventListener('input', (e) => {
-      appState.wbStack.titleOffsetY = parseInt(e.target.value, 10) || 0;
-      $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'px';
+      appState.wbStack.titleOffsetY = parseFloat(e.target.value) || 0;
+      $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'pt';
       requestDraw();
     });
     $('slWbTitleOy').addEventListener('change', () => HistoryManager.push(appState, t('histWbTitlePos')));
@@ -3926,7 +3856,7 @@
     $('btnMcDemo').addEventListener('click', () => loadDemo('multichannel'));
     $('selMcLayout').addEventListener('change', (e) => { appState.multichannel.layout = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState); fitView(); });
     $('selMcBlend').addEventListener('change', (e) => { appState.multichannel.blend = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState); });
-    $('slMcGap').addEventListener('input', (e) => { appState.multichannel.gap = parseInt(e.target.value) || 0; $('valMcGap').textContent = appState.multichannel.gap + 'px'; requestDraw(); });
+    $('slMcGap').addEventListener('input', (e) => { appState.multichannel.gap = parseFloat(e.target.value) || 0; $('valMcGap').textContent = appState.multichannel.gap + ' pt'; requestDraw(); });
     $('slMcGap').addEventListener('change', () => HistoryManager.push(appState));
     $('chkMcShowMerge').addEventListener('change', (e) => { appState.multichannel.showMerge = e.target.checked; reprocessAndDraw(true); HistoryManager.push(appState); fitView(); });
     $('chkMcShowTitles').addEventListener('change', (e) => { appState.multichannel.showTitles = e.target.checked; requestDraw(); HistoryManager.push(appState); });
@@ -4023,8 +3953,8 @@
     document.querySelectorAll('#laneAngleSeg .seg-btn').forEach(btn => btn.addEventListener('click', () => {
       appState.lanes.angle = parseInt(btn.dataset.angle); syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
     }));
-    $('slLaneFont').addEventListener('input', (e) => { appState.lanes.fontSize = parseInt(e.target.value); $('valLaneFont').textContent = appState.lanes.fontSize + 'px'; requestDraw(); });
-    $('slLaneOffsetY').addEventListener('input', (e) => { appState.lanes.offsetY = parseInt(e.target.value) || 0; $('valLaneOffsetY').textContent = appState.lanes.offsetY + 'px'; requestDraw(); });
+    $('slLaneFont').addEventListener('input', (e) => { appState.lanes.fontSize = parseFloat(e.target.value) || 7; $('valLaneFont').textContent = appState.lanes.fontSize + ' pt'; requestDraw(); });
+    $('slLaneOffsetY').addEventListener('input', (e) => { appState.lanes.offsetY = parseFloat(e.target.value) || 0; $('valLaneOffsetY').textContent = appState.lanes.offsetY + 'pt'; requestDraw(); });
     $('slLaneOffsetY').addEventListener('change', () => HistoryManager.push(appState));
     $('chkLaneBold').addEventListener('change', (e) => { appState.lanes.bold = e.target.checked; requestDraw(); });
 
@@ -4118,11 +4048,11 @@
       ];
       syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
     });
-    $('slMxFont').addEventListener('input', (e) => { appState.matrix.fontSize = parseInt(e.target.value) || 13; $('valMxFont').textContent = appState.matrix.fontSize + 'px'; requestDraw(); });
-    $('slMxRowH').addEventListener('input', (e) => { appState.matrix.rowHeight = parseInt(e.target.value) || 22; $('valMxRowH').textContent = appState.matrix.rowHeight + 'px'; requestDraw(); });
-    $('slMxOffsetY').addEventListener('input', (e) => { appState.matrix.offsetY = parseInt(e.target.value) || 0; $('valMxOffsetY').textContent = appState.matrix.offsetY + 'px'; requestDraw(); });
+    $('slMxFont').addEventListener('input', (e) => { appState.matrix.fontSize = parseFloat(e.target.value) || 7; $('valMxFont').textContent = appState.matrix.fontSize + 'pt'; requestDraw(); });
+    $('slMxRowH').addEventListener('input', (e) => { appState.matrix.rowHeight = parseFloat(e.target.value) || 10; $('valMxRowH').textContent = appState.matrix.rowHeight + 'pt'; requestDraw(); });
+    $('slMxOffsetY').addEventListener('input', (e) => { appState.matrix.offsetY = parseFloat(e.target.value) || 0; $('valMxOffsetY').textContent = appState.matrix.offsetY + 'pt'; requestDraw(); });
     $('slMxOffsetY').addEventListener('change', () => HistoryManager.push(appState));
-    $('slMxTitleX').addEventListener('input', (e) => { appState.matrix.titleOffsetX = parseInt(e.target.value) || 0; $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'px'; requestDraw(); });
+    $('slMxTitleX').addEventListener('input', (e) => { appState.matrix.titleOffsetX = parseFloat(e.target.value) || 0; $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'pt'; requestDraw(); });
     $('slMxTitleX').addEventListener('change', () => HistoryManager.push(appState));
     $('btnResetMxPos').addEventListener('click', () => { appState.matrix.offsetY = 0; appState.matrix.titleOffsetX = 0; syncAnnotateUI(); HistoryManager.push(appState); requestDraw(); });
     $('chkMxDivider').addEventListener('change', (e) => { appState.matrix.showDivider = e.target.checked; HistoryManager.push(appState); requestDraw(); });
@@ -4130,7 +4060,7 @@
     $('selMxAlign').addEventListener('change', (e) => { appState.matrix.titleAlign = e.target.value; HistoryManager.push(appState); requestDraw(); });
     $('btnAddBracket').addEventListener('click', () => {
       appState.lanes.enabled = true;
-      appState.brackets.push({ id: uid('br'), startLane: 0, endLane: Math.min(appState.lanes.count - 1, 2), label: 'Group ' + (appState.brackets.length + 1), rowLevel: 0, color: appState.layout.textColor || '#111111', fontSize: 12 });
+      appState.brackets.push({ id: uid('br'), startLane: 0, endLane: Math.min(appState.lanes.count - 1, 2), label: 'Group ' + (appState.brackets.length + 1), rowLevel: 0, color: appState.layout.textColor || '#111111', fontSize: 7 });
       syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
     });
     // --- MARKER REFERENCE PHOTO OVERLAY CONTROLS (Feature 1) ---
@@ -4187,7 +4117,7 @@
       const logMax = Math.log10(Math.max(...p.bands)), logMin = Math.log10(Math.min(...p.bands));
       const mk = {
         id: uid('mk'), side: defaultSide, unit: p.unit, presetName: defaultPreset,
-        fontSize: 13, tickLength: 7, color: appState.layout.textColor || '#111111', showUnitHeader: true,
+        fontSize: 7, tickLength: 3, color: appState.layout.textColor || '#111111', showUnitHeader: true,
         bands: p.bands.map(v => ({ id: uid('mb'), value: v, label: String(v), y: +(0.15 + ((logMax - Math.log10(v)) / (logMax - logMin)) * 0.70).toFixed(4) }))
       };
       mkList.push(mk); uiState.activeMarkerId = mk.id;

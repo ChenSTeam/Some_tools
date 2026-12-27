@@ -109,22 +109,23 @@ const DemoGels = (() => {
       image: { width: w, height: h, r, g, b, bitDepth: 16, rawMax: 65535, isGrayscale: true, fileName: 'Demo_DNA_Agarose_EtBr.tif' },
       setup: {
         preset: 'dna-dark',
+        layout: { printWidthMm: 78 },
         lanes: {
-          enabled: true, count: 10, startX, endX,
+          enabled: true, count: 10, startX, endX, fontSize: 7,
           labels: ['M', 'WT-1', 'WT-2', 'KO-1', 'KO-2', 'OE-1', 'OE-2', 'Mut-1', 'Mut-2', 'NTC']
         },
         markers: [{
           id: 'mk_dna_1', side: 'left', unit: 'bp', presetName: 'DL2000',
-          fontSize: 13, tickLength: 7, color: '#ffffff', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#ffffff', showUnitHeader: true,
           bands: dl2000.map((b, i) => ({
             id: 'mb_' + i, value: b.bp, label: String(b.bp),
             y: (bpToY(b.bp) + 7 * Math.pow((startX - 0.5) * 2, 2)) / h
           }))
         }],
         brackets: [
-          { id: 'br_1', startLane: 1, endLane: 2, label: 'Wild-Type', rowLevel: 0, color: '#ffffff', fontSize: 12 },
-          { id: 'br_2', startLane: 3, endLane: 4, label: 'Knockout', rowLevel: 0, color: '#ffffff', fontSize: 12 },
-          { id: 'br_3', startLane: 5, endLane: 6, label: 'Overexpr.', rowLevel: 0, color: '#ffffff', fontSize: 12 }
+          { id: 'br_1', startLane: 1, endLane: 2, label: 'Wild-Type', rowLevel: 0, color: '#ffffff', fontSize: 7 },
+          { id: 'br_2', startLane: 3, endLane: 4, label: 'Knockout', rowLevel: 0, color: '#ffffff', fontSize: 7 },
+          { id: 'br_3', startLane: 5, endLane: 6, label: 'Overexpr.', rowLevel: 0, color: '#ffffff', fontSize: 7 }
         ]
       }
     };
@@ -204,21 +205,22 @@ const DemoGels = (() => {
       image: { width: w, height: h, r, g, b, bitDepth: 8, rawMax: 255, isGrayscale: false, fileName: 'Demo_SDS_PAGE_Coomassie.png' },
       setup: {
         preset: 'coomassie-color',
+        layout: { printWidthMm: 68 },
         lanes: {
-          enabled: true, count: 8, startX, endX,
+          enabled: true, count: 8, startX, endX, fontSize: 7,
           labels: ['M', 'Unind', 'Ind', 'Pellet', 'Sup', 'FT', 'Wash', 'Elution']
         },
         markers: [{
           id: 'mk_prot_1', side: 'left', unit: 'kDa', presetName: 'Protein 10-180',
-          fontSize: 13, tickLength: 7, color: '#111111', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
           bands: markerBands.map((b, i) => ({
             id: 'mp_' + i, value: b.kda, label: String(b.kda), y: kdaToY(b.kda) / h
           }))
         }],
         annotations: [{
           id: 'an_target_1', type: 'pointer', x: 0.95, y: kdaToY(targetKda) / h,
-          x2: 1.03, y2: kdaToY(targetKda) / h,
-          text: 'His-Target (52 kDa)', color: '#dc2626', strokeWidth: 2, fontSize: 13, bold: true
+          x2: 1.04, y2: kdaToY(targetKda) / h,
+          text: 'His-Target (52 kDa)', color: '#dc2626', strokeWidth: 0.9, fontSize: 7, bold: true
         }]
       }
     };
@@ -264,24 +266,27 @@ const DemoGels = (() => {
       image: { width: w, height: h, r, g, b, bitDepth: 16, rawMax: 65535, isGrayscale: true, fileName: 'Demo_WesternBlot_ECL.tif' },
       setup: {
         preset: 'wb',
+        layout: { printWidthMm: 60 },
         lanes: {
-          enabled: false, count: 6, startX, endX, position: 'bottom',
+          enabled: false, count: 6, startX, endX, position: 'bottom', fontSize: 7,
           labels: ['1', '2', '3', '4', '5', '6']
         },
         matrix: {
           enabled: true,
+          fontSize: 7,
+          rowHeight: 10,
           showDivider: true,
           showRowLines: false,
           titleAlign: 'right',
           rows: [
             { id: 'mx_1', title: 'Drug A', values: ['-', '+', '+', '+', '+', '+'] },
-            { id: 'mx_2', title: 'Dose (μM)', values: ['', '0.5', '2', '5', '10', '10'] },
+            { id: 'mx_2', type: 'text', title: 'Dose (μM)', values: ['', '0.5', '2', '5', '10', '10'] },
             { id: 'mx_3', title: 'Inhibitor', values: ['-', '-', '-', '-', '-', '+'] }
           ]
         },
         markers: [{
           id: 'mk_wb_1', side: 'left', unit: 'kDa', presetName: 'Custom',
-          fontSize: 13, tickLength: 6, color: '#111111', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
           bands: [
             { id: 'mw_1', value: 70, label: '70', y: 0.24 },
             { id: 'mw_2', value: 55, label: '55', y: 0.44 },
@@ -290,8 +295,8 @@ const DemoGels = (() => {
           ]
         }],
         annotations: [
-          { id: 'an_wb_1', type: 'pointer', x: 0.96, y: 0.36, x2: 1.03, y2: 0.36, text: 'p-AKT (60 kDa)', color: '#111111', strokeWidth: 1.8, fontSize: 13, bold: true },
-          { id: 'an_wb_2', type: 'pointer', x: 0.96, y: 0.72, x2: 1.03, y2: 0.72, text: 'GAPDH (37 kDa)', color: '#111111', strokeWidth: 1.8, fontSize: 13, bold: true }
+          { id: 'an_wb_1', type: 'pointer', x: 0.96, y: 0.36, x2: 1.04, y2: 0.36, text: 'p-AKT (60 kDa)', color: '#111111', strokeWidth: 0.9, fontSize: 7, bold: true },
+          { id: 'an_wb_2', type: 'pointer', x: 0.96, y: 0.72, x2: 1.04, y2: 0.72, text: 'GAPDH (37 kDa)', color: '#111111', strokeWidth: 0.9, fontSize: 7, bold: true }
         ]
       }
     };
@@ -362,22 +367,23 @@ const DemoGels = (() => {
       ],
       setup: {
         preset: 'dna-dark',
+        layout: { printWidthMm: 42 },
         multichannel: {
           enabled: true,
           layout: 'horizontal',
           blend: 'screen',
           showMerge: true,
           showTitles: true,
-          gap: 18,
-          titleFontSize: 13
+          gap: 6,
+          titleFontSize: 7
         },
         lanes: {
-          enabled: true, count: 6, startX: 0.13, endX: 0.89,
+          enabled: true, count: 6, startX: 0.13, endX: 0.89, fontSize: 6.5,
           labels: ['M', 'Ctrl', '5m', '15m', '30m', '+Inh']
         },
         markers: [{
           id: 'mk_mc_1', side: 'left', unit: 'kDa', presetName: 'Custom',
-          fontSize: 13, tickLength: 6, color: '#ffffff', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#ffffff', showUnitHeader: true,
           bands: [
             { id: 'mmc_1', value: 55, label: '55', y: 0.22 },
             { id: 'mmc_2', value: 40, label: '40', y: 0.48 },
@@ -385,8 +391,8 @@ const DemoGels = (() => {
           ]
         }],
         annotations: [
-          { id: 'an_mc_1', type: 'pointer', x: 0.96, y: 0.38, x2: 1.03, y2: 0.38, text: 'p-ERK / t-ERK (44/42 kDa)', color: '#facc15', strokeWidth: 1.8, fontSize: 12, bold: true },
-          { id: 'an_mc_2', type: 'pointer', x: 0.96, y: 0.74, x2: 1.03, y2: 0.74, text: 'β-Actin (37 kDa)', color: '#ff4d6d', strokeWidth: 1.8, fontSize: 12, bold: true }
+          { id: 'an_mc_1', type: 'pointer', x: 0.96, y: 0.38, x2: 1.03, y2: 0.38, text: 'p-ERK / t-ERK (44/42 kDa)', color: '#facc15', strokeWidth: 0.9, fontSize: 6.5, bold: true },
+          { id: 'an_mc_2', type: 'pointer', x: 0.96, y: 0.74, x2: 1.03, y2: 0.74, text: 'β-Actin (37 kDa)', color: '#ff4d6d', strokeWidth: 0.9, fontSize: 6.5, bold: true }
         ]
       }
     };
@@ -469,7 +475,7 @@ const DemoGels = (() => {
           markerRef: Object.assign(createDefaultMarkerRef(), { enabled: false, opacity: 0.55, blend: 'multiply', hideOnExport: true, fileName: haMkImg.fileName }),
           markers: [{
             id: 'mk_wb1', side: 'left', unit: 'kDa', presetName: 'Custom',
-            fontSize: 15, tickLength: 6, color: '#111111', showUnitHeader: true,
+            fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
             bands: [
               { id: 'mwb1_1', value: 55, label: '55', y: 0.34 },
               { id: 'mwb1_2', value: 40, label: '40', y: 0.78 }
@@ -483,7 +489,7 @@ const DemoGels = (() => {
           markerRef: Object.assign(createDefaultMarkerRef(), { enabled: false, opacity: 0.55, blend: 'multiply', hideOnExport: true, fileName: tubMkImg.fileName }),
           markers: [{
             id: 'mk_wb2', side: 'left', unit: 'kDa', presetName: 'Custom',
-            fontSize: 15, tickLength: 6, color: '#111111', showUnitHeader: true,
+            fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
             bands: [
               { id: 'mwb2_1', value: 55, label: '55', y: 0.32 },
               { id: 'mwb2_2', value: 40, label: '40', y: 0.77 }
@@ -496,21 +502,21 @@ const DemoGels = (() => {
         wbStack: {
           enabled: true,
           activePanelId: 'wb_p1',
-          targetWidth: 360,
-          gap: 16,
+          targetWidthMm: 45,
+          gap: 6,
           titlePos: 'bottom',
-          titleFontSize: 16,
+          titleFontSize: 7,
           titleBold: false,
           unitTopOnly: true
         },
         lanes: {
           enabled: false, count: 3, startX: 0.20, endX: 0.80,
-          labels: ['WT', '162TAG-', '162TAG+'], fontSize: 14, bold: false
+          labels: ['WT', '162TAG-', '162TAG+'], fontSize: 7, bold: false
         },
         matrix: {
           enabled: true,
-          fontSize: 15,
-          rowHeight: 24,
+          fontSize: 7,
+          rowHeight: 10.5,
           showDivider: false,
           showRowLines: false,
           titleAlign: 'right',
@@ -521,7 +527,7 @@ const DemoGels = (() => {
           ]
         },
         brackets: [
-          { id: 'br_wb1', startLane: 1, endLane: 2, label: '162TAG', style: 'underline', rowLevel: 0, offsetX: 0, offsetY: 28, color: '#111111', fontSize: 15 }
+          { id: 'br_wb1', startLane: 1, endLane: 2, label: '162TAG', style: 'underline', rowLevel: 0, offsetX: 0, offsetY: 12.5, color: '#111111', fontSize: 7 }
         ],
         markers: [],
         annotations: []

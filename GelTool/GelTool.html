@@ -523,7 +523,7 @@ input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
 }
 
 .export-format-grid {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 12px;
 }
 .fmt-card {
   border: 1px solid var(--border); background: var(--bg-surface);
@@ -1355,11 +1355,23 @@ button.brand-version.has-update {
             </div>
           </div>
 
-          <!-- Canvas Size & Publication Layout (Auto-Fit + Manual Control!) -->
+          <!-- Canvas Size & Publication Layout (Physical mm Width + Auto-Fit + Manual Control!) -->
           <div class="section">
             <div class="section-header">
-              <span class="section-title" data-i18n="canvasLayout">画布尺寸与留白控制</span>
+              <span class="section-title" data-i18n="canvasLayout">出版尺寸与留白控制</span>
               <span id="lblCanvasDim" style="font-family:var(--font-mono);font-size:11px;color:var(--teal)">—</span>
+            </div>
+
+            <div class="ctrl-row" style="margin-bottom:5px">
+              <span class="ctrl-label" data-i18n="printWidthMm">胶图宽度</span>
+              <input type="range" id="slPrintWidthMm" min="25" max="180" step="1" value="65">
+              <span class="ctrl-val" id="valPrintWidthMm" style="min-width:44px">65 mm</span>
+            </div>
+            <div class="grid-4" id="printWidthPresets" style="margin-bottom:8px">
+              <button class="btn btn-sm" data-pw="50" data-i18n="pwQuarterA4">1/4 A4</button>
+              <button class="btn btn-sm active" data-pw="65" data-i18n="pwThirdA4">1/3 A4</button>
+              <button class="btn btn-sm" data-pw="85" data-i18n="pwSingleCol">单栏 85</button>
+              <button class="btn btn-sm" data-pw="120" data-i18n="pwWide">宽胶 120</button>
             </div>
 
             <div class="seg-group" id="canvasModeSeg" style="margin-bottom:8px">
@@ -1370,21 +1382,21 @@ button.brand-version.has-update {
             <div id="autoPaddingRow">
               <div class="ctrl-row">
                 <span class="ctrl-label" data-i18n="extraPadding">额外安全边距</span>
-                <input type="range" id="slExtraPad" min="0" max="160" step="2" value="16">
-                <span class="ctrl-val" id="valExtraPad">16px</span>
+                <input type="range" id="slExtraPad" min="0" max="40" step="0.5" value="6">
+                <span class="ctrl-val" id="valExtraPad">6 pt</span>
               </div>
             </div>
 
             <div id="manualMarginsRow" style="display:none">
               <div class="margin-grid">
-                <div class="margin-cell"><label data-i18n="marginTop">上留白</label><input type="number" id="numMarginT" min="0" max="800" step="5" value="70"></div>
-                <div class="margin-cell"><label data-i18n="marginBottom">下留白</label><input type="number" id="numMarginB" min="0" max="800" step="5" value="30"></div>
-                <div class="margin-cell"><label data-i18n="marginLeft">左留白</label><input type="number" id="numMarginL" min="0" max="800" step="5" value="95"></div>
-                <div class="margin-cell"><label data-i18n="marginRight">右留白</label><input type="number" id="numMarginR" min="0" max="800" step="5" value="95"></div>
+                <div class="margin-cell"><label data-i18n="marginTop">上留白</label><input type="number" id="numMarginT" min="0" max="300" step="1" value="28"></div>
+                <div class="margin-cell"><label data-i18n="marginBottom">下留白</label><input type="number" id="numMarginB" min="0" max="300" step="1" value="12"></div>
+                <div class="margin-cell"><label data-i18n="marginLeft">左留白</label><input type="number" id="numMarginL" min="0" max="300" step="1" value="34"></div>
+                <div class="margin-cell"><label data-i18n="marginRight">右留白</label><input type="number" id="numMarginR" min="0" max="300" step="1" value="34"></div>
               </div>
               <div class="grid-3" style="margin-top:6px">
-                <button class="btn btn-sm" id="btnPadExpand" data-i18n="padExpand">+30px 全扩</button>
-                <button class="btn btn-sm" id="btnPadShrink" data-i18n="padShrink">-20px 全缩</button>
+                <button class="btn btn-sm" id="btnPadExpand" data-i18n="padExpand">+10pt 全扩</button>
+                <button class="btn btn-sm" id="btnPadShrink" data-i18n="padShrink">-6pt 全缩</button>
                 <button class="btn btn-sm btn-primary" id="btnFitAllManual" data-i18n="fitAllCanvas">一键防裁切</button>
               </div>
             </div>
@@ -1400,8 +1412,8 @@ button.brand-version.has-update {
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="gelBorder">胶图边框</span>
               <div style="display:flex;align-items:center;gap:6px">
-                <input type="range" id="slBorderWidth" min="0" max="4" step="0.5" value="1" style="width:82px">
-                <span class="ctrl-val" id="valBorderWidth" style="min-width:28px">1px</span>
+                <input type="range" id="slBorderWidth" min="0" max="2.5" step="0.25" value="0.75" style="width:82px">
+                <span class="ctrl-val" id="valBorderWidth" style="min-width:34px">0.75 pt</span>
                 <input type="color" id="clrBorder" value="#111111">
               </div>
             </div>
@@ -1432,15 +1444,21 @@ button.brand-version.has-update {
               <button class="btn btn-sm" id="btnWbDemo" data-i18n="wbDemoBtn">载入 WB 拼图示例</button>
             </div>
 
-            <div class="ctrl-row">
+            <div class="ctrl-row" style="margin-bottom:5px">
               <span class="ctrl-label" data-i18n="wbWidth">统一栏宽</span>
-              <input type="range" id="slWbWidth" min="220" max="900" step="10" value="440">
-              <span class="ctrl-val" id="valWbWidth">440px</span>
+              <input type="range" id="slWbWidth" min="25" max="180" step="1" value="45">
+              <span class="ctrl-val" id="valWbWidth">45 mm</span>
+            </div>
+            <div class="grid-4" id="wbWidthPresets" style="margin-bottom:8px">
+              <button class="btn btn-sm" data-wbw="40" data-i18n="pwCompact">紧凑 40</button>
+              <button class="btn btn-sm" data-wbw="50" data-i18n="pwQuarterA4">1/4 A4</button>
+              <button class="btn btn-sm" data-wbw="65" data-i18n="pwThirdA4">1/3 A4</button>
+              <button class="btn btn-sm" data-wbw="85" data-i18n="pwSingleCol">单栏 85</button>
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbGap">条带间距</span>
-              <input type="range" id="slWbGap" min="4" max="80" step="2" value="28">
-              <span class="ctrl-val" id="valWbGap">28px</span>
+              <input type="range" id="slWbGap" min="0" max="30" step="0.5" value="6">
+              <span class="ctrl-val" id="valWbGap">6 pt</span>
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbTitlePos">抗体标题位置</span>
@@ -1454,8 +1472,8 @@ button.brand-version.has-update {
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbTitleSize">标题字号</span>
-              <input type="range" id="slWbTitleFs" min="10" max="28" step="1" value="16">
-              <span class="ctrl-val" id="valWbTitleFs">16px</span>
+              <input type="range" id="slWbTitleFs" min="4" max="16" step="0.5" value="7">
+              <span class="ctrl-val" id="valWbTitleFs">7 pt</span>
               <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
                 <input type="checkbox" id="chkWbTitleBold">
                 <span data-i18n="wbTitleBold">加粗</span>
@@ -1463,11 +1481,11 @@ button.brand-version.has-update {
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="wbTitleOffsetX">标题 X</span>
-              <input type="range" id="slWbTitleOx" min="-160" max="160" step="1" value="0" style="max-width:54px">
-              <span class="ctrl-val" id="valWbTitleOx" style="min-width:26px">0px</span>
+              <input type="range" id="slWbTitleOx" min="-60" max="60" step="0.5" value="0" style="max-width:54px">
+              <span class="ctrl-val" id="valWbTitleOx" style="min-width:26px">0pt</span>
               <span class="ctrl-label" data-i18n="wbTitleOffsetY">标题 Y</span>
-              <input type="range" id="slWbTitleOy" min="-80" max="80" step="1" value="0" style="max-width:54px">
-              <span class="ctrl-val" id="valWbTitleOy" style="min-width:26px">0px</span>
+              <input type="range" id="slWbTitleOy" min="-40" max="40" step="0.5" value="0" style="max-width:54px">
+              <span class="ctrl-val" id="valWbTitleOy" style="min-width:26px">0pt</span>
               <button class="btn btn-sm" id="btnResetWbTitlePos" data-i18n-title="resetPos" title="重置位置" style="padding:0 5px">↺</button>
             </div>
             <div class="ctrl-row" style="margin-bottom:6px">
@@ -1533,8 +1551,8 @@ button.brand-version.has-update {
             </div>
             <div class="ctrl-row">
               <span class="ctrl-label" data-i18n="mcGap">面板间距</span>
-              <input type="range" id="slMcGap" min="0" max="60" step="2" value="18">
-              <span class="ctrl-val" id="valMcGap">18px</span>
+              <input type="range" id="slMcGap" min="0" max="30" step="0.5" value="6">
+              <span class="ctrl-val" id="valMcGap">6 pt</span>
             </div>
             <div class="ctrl-row">
               <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer">
@@ -1619,8 +1637,8 @@ button.brand-version.has-update {
               </div>
               <div class="ctrl-row">
                 <span class="ctrl-label" data-i18n="fontSize">字号</span>
-                <input type="range" id="slLaneFont" min="9" max="28" step="1" value="14">
-                <span class="ctrl-val" id="valLaneFont">14px</span>
+                <input type="range" id="slLaneFont" min="4" max="16" step="0.5" value="7">
+                <span class="ctrl-val" id="valLaneFont">7 pt</span>
                 <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
                   <input type="checkbox" id="chkLaneBold" checked>
                   <span data-i18n="bold">加粗</span>
@@ -1628,8 +1646,8 @@ button.brand-version.has-update {
               </div>
               <div class="ctrl-row" style="margin-bottom:0">
                 <span class="ctrl-label" data-i18n="laneOffsetY">垂直偏移</span>
-                <input type="range" id="slLaneOffsetY" min="-80" max="80" step="1" value="0">
-                <span class="ctrl-val" id="valLaneOffsetY">0px</span>
+                <input type="range" id="slLaneOffsetY" min="-30" max="30" step="0.5" value="0">
+                <span class="ctrl-val" id="valLaneOffsetY">0pt</span>
               </div>
             </div>
           </div>
@@ -1663,19 +1681,19 @@ button.brand-version.has-update {
               <div class="mx-style-body">
                 <div class="ctrl-row">
                   <span class="ctrl-label" data-i18n="fontSize">字号</span>
-                  <input type="range" id="slMxFont" min="9" max="24" step="1" value="13" style="max-width:74px">
-                  <span class="ctrl-val" id="valMxFont" style="min-width:30px">13px</span>
+                  <input type="range" id="slMxFont" min="4" max="14" step="0.5" value="7" style="max-width:74px">
+                  <span class="ctrl-val" id="valMxFont" style="min-width:30px">7pt</span>
                   <span class="ctrl-label" data-i18n="mxRowHeight">行高</span>
-                  <input type="range" id="slMxRowH" min="16" max="36" step="1" value="22" style="max-width:70px">
-                  <span class="ctrl-val" id="valMxRowH" style="min-width:30px">22px</span>
+                  <input type="range" id="slMxRowH" min="6" max="20" step="0.5" value="10" style="max-width:70px">
+                  <span class="ctrl-val" id="valMxRowH" style="min-width:30px">10pt</span>
                 </div>
                 <div class="ctrl-row">
                   <span class="ctrl-label" data-i18n="mxOffsetY">上下偏移</span>
-                  <input type="range" id="slMxOffsetY" min="-80" max="80" step="1" value="0" style="max-width:60px">
-                  <span class="ctrl-val" id="valMxOffsetY" style="min-width:28px">0px</span>
+                  <input type="range" id="slMxOffsetY" min="-30" max="30" step="0.5" value="0" style="max-width:60px">
+                  <span class="ctrl-val" id="valMxOffsetY" style="min-width:28px">0pt</span>
                   <span class="ctrl-label" data-i18n="mxTitleOffsetX">标题X</span>
-                  <input type="range" id="slMxTitleX" min="-80" max="80" step="1" value="0" style="max-width:60px">
-                  <span class="ctrl-val" id="valMxTitleX" style="min-width:28px">0px</span>
+                  <input type="range" id="slMxTitleX" min="-40" max="40" step="0.5" value="0" style="max-width:60px">
+                  <span class="ctrl-val" id="valMxTitleX" style="min-width:28px">0pt</span>
                   <button class="btn btn-sm" id="btnResetMxPos" data-i18n-title="resetPos" title="重置位置" style="padding:0 5px">↺</button>
                 </div>
                 <div class="ctrl-row" style="margin-bottom:0">
@@ -1887,6 +1905,10 @@ button.brand-version.has-update {
             <div class="fmt-card-ext">PNG</div>
             <div class="fmt-card-tag" data-i18n="fmtPngTag">无损高清</div>
           </div>
+          <div class="fmt-card" data-fmt="tiff">
+            <div class="fmt-card-ext">TIFF</div>
+            <div class="fmt-card-tag" data-i18n="fmtTiffTag">期刊投稿</div>
+          </div>
           <div class="fmt-card" data-fmt="pdf">
             <div class="fmt-card-ext">PDF</div>
             <div class="fmt-card-tag" data-i18n="fmtPdfTag">可编辑矢量</div>
@@ -1906,12 +1928,12 @@ button.brand-version.has-update {
         </div>
 
         <div class="ctrl-row" id="expScaleRow">
-          <span class="ctrl-label" data-i18n="exportScale">位图倍率</span>
-          <select id="expScale" style="width:230px">
-            <option value="1" data-i18n="scale1x">1× (屏幕原始分辨率)</option>
-            <option value="2" selected data-i18n="scale2x">2× (推荐 — 高清 300 DPI 级别)</option>
-            <option value="3" data-i18n="scale3x">3× (超清印刷 — 450 DPI 级别)</option>
-            <option value="4" data-i18n="scale4x">4× (期刊投稿 — 600 DPI 级别)</option>
+          <span class="ctrl-label" data-i18n="exportScale">输出分辨率</span>
+          <select id="expScale" style="width:236px">
+            <option value="150" data-i18n="scale1x">150 DPI (屏幕预览)</option>
+            <option value="300" selected data-i18n="scale2x">300 DPI (推荐 — 期刊标准印刷)</option>
+            <option value="600" data-i18n="scale3x">600 DPI (超清投稿 — Nature/Cell 级)</option>
+            <option value="1200" data-i18n="scale4x">1200 DPI (极清线稿印刷)</option>
           </select>
         </div>
         <div class="ctrl-row" id="expQualityRow" style="display:none">
@@ -2095,7 +2117,13 @@ const I18N = {
     cropTool: '框选裁剪',
     resetCrop: '恢复全图',
     showGrid: '辅助线',
-    canvasLayout: '画布尺寸与留白',
+    canvasLayout: '出版尺寸与留白',
+    printWidthMm: '胶图宽度',
+    pwCompact: '紧凑 40',
+    pwQuarterA4: '1/4 A4',
+    pwThirdA4: '1/3 A4',
+    pwSingleCol: '单栏 85',
+    pwWide: '宽胶 120',
     bgColor: '画布背景',
     bgWhite: '白色',
     bgBlack: '黑色',
@@ -2109,8 +2137,8 @@ const I18N = {
     canvasModeAuto: '自动包围全部标记',
     canvasModeManual: '手动指定留白',
     extraPadding: '额外安全边距',
-    padExpand: '+30px 全扩',
-    padShrink: '-20px 全缩',
+    padExpand: '+10pt 全扩',
+    padShrink: '-6pt 全缩',
     fitAllCanvas: '一键防裁切',
     marginTop: '上留白',
     marginBottom: '下留白',
@@ -2168,7 +2196,7 @@ const I18N = {
     wbCopyCropAll: '同步当前裁剪框',
     wbUniformCropTip: '以当前选中条带为基准：「一键统一等高」保持各条带中心位置仅统一框高；「锁定等高裁剪」后点裁剪可直接平移框选对应条带。',
     wbCropLockedTag: '已锁定等高比例',
-    wbMatchHeightToast: '已将全部 WB 条带统一裁剪为 {w} × {h} px（未拉伸，Marker 坐标已自动同步）',
+    wbMatchHeightToast: '已将全部 WB 条带统一裁剪为 {w} × {h} mm（未拉伸，Marker 坐标已自动同步）',
     wbCopyCropToast: '已将当前条带的裁剪区域同步到全部 WB 条带',
     wbDimMatchTip: '所有显示条带的尺寸完全一致',
     wbDimMismatchTip: '各条带当前高度不一致，可点击上方「一键统一等高」快速对齐',
@@ -2354,15 +2382,16 @@ const I18N = {
     noRoiChart: '暂无定量框',
     exportTitle: '保存与矢量导出',
     fmtPngTag: '无损高清',
+    fmtTiffTag: '期刊投稿',
     fmtPdfTag: '可编辑矢量',
     fmtSvgTag: 'AI 分层矢量',
     fmtJpgTag: '轻量分享',
     fmtWebpTag: '网页高效',
-    exportScale: '位图倍率',
-    scale1x: '1× (屏幕原始分辨率)',
-    scale2x: '2× (推荐 — 高清 300 DPI 级别)',
-    scale3x: '3× (超清印刷 — 450 DPI 级别)',
-    scale4x: '4× (期刊投稿 — 600 DPI 级别)',
+    exportScale: '输出分辨率',
+    scale1x: '150 DPI (屏幕预览)',
+    scale2x: '300 DPI (推荐 — 期刊标准印刷)',
+    scale3x: '600 DPI (超清投稿 — Nature/Cell 级)',
+    scale4x: '1200 DPI (极清线稿印刷)',
     exportQuality: '压缩质量',
     downloadNow: '保存文件',
     copyToClip: '复制位图 (PPT/Word)',
@@ -2397,6 +2426,7 @@ const I18N = {
     pasteNoImg: '剪贴板中未检测到图片',
     pasteDirectHint: '请直接按 Ctrl+V 粘贴图片',
     tiffError: 'TIFF 解析失败，请检查文件格式',
+    tiffExportSuccess: '无损 {dpi} DPI 期刊级 TIFF (.tif) 已导出！',
     pdfSuccess: '矢量 PDF 已生成并下载！可在 Illustrator / Acrobat 中直接编辑文字与线条',
     canvasLabel: '画布',
     outOfCropTag: '区外',
@@ -2532,7 +2562,13 @@ const I18N = {
     cropTool: 'Crop Gel',
     resetCrop: 'Uncrop',
     showGrid: 'Grid',
-    canvasLayout: 'Canvas Size & Margins',
+    canvasLayout: 'Print Size & Margins',
+    printWidthMm: 'Gel Width',
+    pwCompact: 'Compact 40',
+    pwQuarterA4: '1/4 A4',
+    pwThirdA4: '1/3 A4',
+    pwSingleCol: 'Col 85',
+    pwWide: 'Wide 120',
     bgColor: 'Canvas BG',
     bgWhite: 'White',
     bgBlack: 'Black',
@@ -2546,8 +2582,8 @@ const I18N = {
     canvasModeAuto: 'Auto-Fit All Elements',
     canvasModeManual: 'Manual Margins',
     extraPadding: 'Extra Padding',
-    padExpand: '+30px All',
-    padShrink: '-20px All',
+    padExpand: '+10pt All',
+    padShrink: '-6pt All',
     fitAllCanvas: 'Auto-Fit Unclipped',
     marginTop: 'Top',
     marginBottom: 'Bottom',
@@ -2605,7 +2641,7 @@ const I18N = {
     wbCopyCropAll: 'Sync Exact Crop',
     wbUniformCropTip: 'Uses active strip as reference: "Match Height" keeps each strip\'s band centered while unifying box height; enable "Lock Strip Ratio" to slide an equal-aspect crop box over each band.',
     wbCropLockedTag: 'Aspect Locked',
-    wbMatchHeightToast: 'Unified all WB strips to {w} × {h} px via lossless crop (Markers synced)',
+    wbMatchHeightToast: 'Unified all WB strips to {w} × {h} mm via lossless crop (Markers synced)',
     wbCopyCropToast: 'Copied active crop region to all WB strips',
     wbDimMatchTip: 'All visible strips share the exact same dimensions',
     wbDimMismatchTip: 'Strip heights differ — click "Match Height" above to unify without distortion',
@@ -2791,15 +2827,16 @@ const I18N = {
     noRoiChart: 'No ROI selected',
     exportTitle: 'Save & Vector Export',
     fmtPngTag: 'Lossless HD',
+    fmtTiffTag: 'Journal TIF',
     fmtPdfTag: 'Vector PDF',
     fmtSvgTag: 'AI Layers',
     fmtJpgTag: 'Compact',
     fmtWebpTag: 'Web Fast',
-    exportScale: 'Bitmap Scale',
-    scale1x: '1× (Original Screen Size)',
-    scale2x: '2× (Recommended — ~300 DPI)',
-    scale3x: '3× (High-Res Print — ~450 DPI)',
-    scale4x: '4× (Journal Print — ~600 DPI)',
+    exportScale: 'Export DPI',
+    scale1x: '150 DPI (Screen Preview)',
+    scale2x: '300 DPI (Recommended — Journal Print)',
+    scale3x: '600 DPI (High-Res — Nature/Cell)',
+    scale4x: '1200 DPI (Ultra-Fine Line Art)',
     exportQuality: 'Quality',
     downloadNow: 'Download',
     copyToClip: 'Copy PNG (PPT/Word)',
@@ -2834,6 +2871,7 @@ const I18N = {
     pasteNoImg: 'No image found in clipboard',
     pasteDirectHint: 'Press Ctrl+V directly to paste an image',
     tiffError: 'Failed to decode TIFF file',
+    tiffExportSuccess: 'Exported lossless {dpi} DPI publication TIFF (.tif)!',
     pdfSuccess: 'Editable Vector PDF exported! Open in Illustrator or Acrobat to edit text & lines.',
     canvasLabel: 'Canvas',
     outOfCropTag: 'Out',
@@ -2920,8 +2958,10 @@ function applyI18n() {
 
 
 // ===== tiff.js =====
-// Pure JavaScript 8/16/32-bit TIFF Decoder (Uncompressed, PackBits, Deflate, Predictor 2, Strips & Tiles)
-// 纯 JS 8/16/32-bit TIFF 解码器（支持无压缩、PackBits、Deflate、水平预测与条带/瓦片存储）
+// Pure JavaScript 8/16/32-bit TIFF Codec
+// Decoder: Uncompressed, LZW (5), PackBits (32773), Deflate (8/32946), Predictor 2, Strips/Tiles, Planar, Palette, MinIsWhite
+// Encoder: Lossless 24-bit RGB TIFF with exact DPI resolution tags (XResolution / YResolution / ResolutionUnit)
+// 纯 JS 8/16/32-bit TIFF 编解码器（解码支持无压缩/LZW/PackBits/Deflate/调色板/分平面；编码支持带真实 DPI 标签的无损 RGB TIFF）
 
 const TiffDecoder = (() => {
   async function inflateBytes(bytes) {
@@ -2969,6 +3009,114 @@ const TiffDecoder = (() => {
       }
     }
     return new Uint8Array(out);
+  }
+
+  // Standard TIFF LZW (MSB-first variable-width 9..12 bit codes, Clear=256, EOI=257)
+  function decodeLzw(src, maxBytes = 0) {
+    const CLEAR = 256, EOI = 257;
+    const prefix = new Int32Array(4096);
+    const suffix = new Uint8Array(4096);
+    const stack = new Uint8Array(4096);
+    let bitPos = 0;
+    const totalBits = src.length * 8;
+
+    const readCode = (width) => {
+      if (bitPos + width > totalBits) return EOI;
+      let val = 0;
+      for (let i = 0; i < width; i++) {
+        const bIdx = bitPos >> 3;
+        const bit = (src[bIdx] >> (7 - (bitPos & 7))) & 1;
+        val = (val << 1) | bit;
+        bitPos++;
+      }
+      return val;
+    };
+
+    let codeSize = 9;
+    let nextCode = 258;
+    let oldCode = -1;
+    let firstChar = 0;
+
+    const initTable = () => {
+      for (let i = 0; i < 256; i++) { prefix[i] = -1; suffix[i] = i; }
+      codeSize = 9;
+      nextCode = 258;
+      oldCode = -1;
+    };
+    initTable();
+
+    const chunks = [];
+    let curBuf = new Uint8Array(maxBytes > 0 ? Math.min(maxBytes, 262144) : 65536);
+    let curLen = 0;
+    let totalOut = 0;
+
+    const pushByte = (b) => {
+      if (maxBytes > 0 && totalOut >= maxBytes) return;
+      if (curLen >= curBuf.length) {
+        chunks.push(curBuf);
+        curBuf = new Uint8Array(65536);
+        curLen = 0;
+      }
+      curBuf[curLen++] = b;
+      totalOut++;
+    };
+
+    while (true) {
+      const code = readCode(codeSize);
+      if (code === EOI) break;
+      if (code === CLEAR) {
+        initTable();
+        const c = readCode(codeSize);
+        if (c === EOI) break;
+        if (c < 256) {
+          pushByte(c);
+          oldCode = c;
+          firstChar = c;
+        }
+        continue;
+      }
+
+      if (oldCode === -1) {
+        if (code < 256) {
+          pushByte(code);
+          oldCode = code;
+          firstChar = code;
+        }
+        continue;
+      }
+
+      let inCode = code;
+      let sp = 0;
+      if (code >= nextCode) {
+        stack[sp++] = firstChar;
+        inCode = oldCode;
+      }
+      while (inCode >= 256 && sp < 4096) {
+        stack[sp++] = suffix[inCode];
+        inCode = prefix[inCode];
+      }
+      firstChar = suffix[inCode];
+      stack[sp++] = firstChar;
+
+      while (sp > 0) pushByte(stack[--sp]);
+
+      if (nextCode < 4096) {
+        prefix[nextCode] = oldCode;
+        suffix[nextCode] = firstChar;
+        nextCode++;
+        // TIFF LZW bumps bit width 1 step early (511, 1023, 2047)
+        if (nextCode === 511) codeSize = 10;
+        else if (nextCode === 1023) codeSize = 11;
+        else if (nextCode === 2047) codeSize = 12;
+      }
+      oldCode = code;
+    }
+
+    const out = new Uint8Array(totalOut);
+    let off = 0;
+    for (const ch of chunks) { out.set(ch, off); off += ch.length; }
+    out.set(curBuf.subarray(0, curLen), off);
+    return out;
   }
 
   async function decode(arrayBuffer) {
@@ -3030,7 +3178,9 @@ const TiffDecoder = (() => {
     const compression = tags[259] || 1;
     const photometric = tags[262] !== undefined ? tags[262] : 1;
     const spp = tags[277] || 1;
+    const planarConfig = tags[284] || 1; // 1 = Chunky (RGBRGB), 2 = Planar (RRR...GGG...BBB)
     const predictor = tags[317] || 1;
+    const colorMap = tags[320] || null;
     const sampleFormatRaw = tags[339] || 1;
     const sampleFormat = Array.isArray(sampleFormatRaw) ? sampleFormatRaw[0] : sampleFormatRaw;
 
@@ -3038,33 +3188,38 @@ const TiffDecoder = (() => {
     if (![8, 16, 32].includes(bps)) throw new Error(`Unsupported BitsPerSample: ${bps}`);
 
     const bytesPerSample = bps / 8;
+    const effectiveSpp = planarConfig === 2 ? 1 : spp;
     const rowBytes = width * spp * bytesPerSample;
     const rawPixels = new Uint8Array(height * rowBytes);
 
-    const decompressBlock = async (slice) => {
+    const decompressBlock = async (slice, expectedBytes = 0) => {
       if (compression === 1) return slice;
+      if (compression === 5) return decodeLzw(slice, expectedBytes);
       if (compression === 32773) return decodePackBits(slice);
       if (compression === 8 || compression === 32946) return await inflateBytes(slice);
       throw new Error(`Unsupported TIFF compression: ${compression}`);
     };
 
-    const undoHorizontalPredictor = (buf, w, rows) => {
+    const undoHorizontalPredictor = (buf, w, rows, strideSpp) => {
       if (predictor !== 2) return;
       if (bps === 8) {
         for (let r = 0; r < rows; r++) {
-          const base = r * w * spp;
-          for (let x = spp; x < w * spp; x++) {
-            buf[base + x] = (buf[base + x] + buf[base + x - spp]) & 0xff;
+          const base = r * w * strideSpp;
+          for (let x = strideSpp; x < w * strideSpp; x++) {
+            if (base + x >= buf.length) return;
+            buf[base + x] = (buf[base + x] + buf[base + x - strideSpp]) & 0xff;
           }
         }
       } else if (bps === 16) {
         const dvB = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
         for (let r = 0; r < rows; r++) {
-          const base = r * w * spp;
-          for (let x = spp; x < w * spp; x++) {
-            const cur = dvB.getUint16((base + x) * 2, le);
-            const prev = dvB.getUint16((base + x - spp) * 2, le);
-            dvB.setUint16((base + x) * 2, (cur + prev) & 0xffff, le);
+          const base = r * w * strideSpp;
+          for (let x = strideSpp; x < w * strideSpp; x++) {
+            const byteOff = (base + x) * 2;
+            if (byteOff + 1 >= buf.byteLength) return;
+            const cur = dvB.getUint16(byteOff, le);
+            const prev = dvB.getUint16((base + x - strideSpp) * 2, le);
+            dvB.setUint16(byteOff, (cur + prev) & 0xffff, le);
           }
         }
       }
@@ -3074,16 +3229,43 @@ const TiffDecoder = (() => {
       const offsets = Array.isArray(tags[273]) ? tags[273] : [tags[273]];
       const counts = Array.isArray(tags[279]) ? tags[279] : [tags[279]];
       const rowsPerStrip = tags[278] || height;
-      let dstRow = 0;
-      for (let s = 0; s < offsets.length && dstRow < height; s++) {
-        const off = offsets[s];
-        const cnt = counts[s] || (bytes.length - off);
-        const stripData = await decompressBlock(bytes.subarray(off, off + cnt));
-        const rowsHere = Math.min(rowsPerStrip, height - dstRow);
-        undoHorizontalPredictor(stripData, width, rowsHere);
-        const copyLen = Math.min(rowsHere * rowBytes, stripData.length);
-        rawPixels.set(stripData.subarray(0, copyLen), dstRow * rowBytes);
-        dstRow += rowsHere;
+      const stripsPerPlane = Math.ceil(height / rowsPerStrip);
+
+      if (planarConfig === 2 && spp >= 3) {
+        // Planar storage: interleave planes into rawPixels
+        const planeRowBytes = width * bytesPerSample;
+        for (let ch = 0; ch < Math.min(spp, 4); ch++) {
+          let dstRow = 0;
+          for (let sp = 0; sp < stripsPerPlane && dstRow < height; sp++) {
+            const sIdx = ch * stripsPerPlane + sp;
+            if (sIdx >= offsets.length) break;
+            const off = offsets[sIdx];
+            const cnt = counts[sIdx] || (bytes.length - off);
+            const rowsHere = Math.min(rowsPerStrip, height - dstRow);
+            const stripData = await decompressBlock(bytes.subarray(off, off + cnt), rowsHere * planeRowBytes);
+            undoHorizontalPredictor(stripData, width, rowsHere, 1);
+            for (let r = 0; r < rowsHere; r++) {
+              for (let x = 0; x < width; x++) {
+                const srcO = (r * width + x) * bytesPerSample;
+                const dstO = ((dstRow + r) * width + x) * spp * bytesPerSample + ch * bytesPerSample;
+                for (let b = 0; b < bytesPerSample; b++) rawPixels[dstO + b] = stripData[srcO + b];
+              }
+            }
+            dstRow += rowsHere;
+          }
+        }
+      } else {
+        let dstRow = 0;
+        for (let s = 0; s < offsets.length && dstRow < height; s++) {
+          const off = offsets[s];
+          const cnt = counts[s] || (bytes.length - off);
+          const rowsHere = Math.min(rowsPerStrip, height - dstRow);
+          const stripData = await decompressBlock(bytes.subarray(off, off + cnt), rowsHere * rowBytes);
+          undoHorizontalPredictor(stripData, width, rowsHere, effectiveSpp);
+          const copyLen = Math.min(rowsHere * rowBytes, stripData.length);
+          rawPixels.set(stripData.subarray(0, copyLen), dstRow * rowBytes);
+          dstRow += rowsHere;
+        }
       }
     } else if (tags[324]) {
       const tw = tags[322];
@@ -3094,14 +3276,17 @@ const TiffDecoder = (() => {
       for (let tIdx = 0; tIdx < offsets.length; tIdx++) {
         const tx = (tIdx % tilesAcross) * tw;
         const ty = Math.floor(tIdx / tilesAcross) * th;
-        const tileData = await decompressBlock(bytes.subarray(offsets[tIdx], offsets[tIdx] + counts[tIdx]));
-        undoHorizontalPredictor(tileData, tw, th);
+        const cnt = counts[tIdx] || (bytes.length - offsets[tIdx]);
+        const tileData = await decompressBlock(bytes.subarray(offsets[tIdx], offsets[tIdx] + cnt), tw * th * spp * bytesPerSample);
+        undoHorizontalPredictor(tileData, tw, th, spp);
         const copyW = Math.min(tw, width - tx);
         const copyH = Math.min(th, height - ty);
         for (let r = 0; r < copyH; r++) {
           const srcStart = r * tw * spp * bytesPerSample;
+          const rowCopy = Math.min(copyW * spp * bytesPerSample, Math.max(0, tileData.length - srcStart));
+          if (rowCopy <= 0) break;
           const dstStart = ((ty + r) * width + tx) * spp * bytesPerSample;
-          rawPixels.set(tileData.subarray(srcStart, srcStart + copyW * spp * bytesPerSample), dstStart);
+          rawPixels.set(tileData.subarray(srcStart, srcStart + rowCopy), dstStart);
         }
       }
     } else {
@@ -3119,17 +3304,45 @@ const TiffDecoder = (() => {
 
     const readSample = (byteIdx) => {
       if (bps === 8) return rawPixels[byteIdx] / 255;
-      if (bps === 16) return dvRaw.getUint16(byteIdx, le) / 65535;
+      if (bps === 16) {
+        if (sampleFormat === 2) return (dvRaw.getInt16(byteIdx, le) + 32768) / 65535;
+        return dvRaw.getUint16(byteIdx, le) / 65535;
+      }
       if (bps === 32 && sampleFormat === 3) return dvRaw.getFloat32(byteIdx, le);
       return dvRaw.getUint32(byteIdx, le) / 4294967295;
     };
 
-    const isColor = photometric === 2 && spp >= 3;
+    const isPalette = photometric === 3 && Array.isArray(colorMap) && colorMap.length >= 3 * (1 << bps);
+    const isCmyk = photometric === 5 && spp >= 4;
+    const isColor = isPalette || isCmyk || (photometric === 2 && spp >= 3);
     const invertPhoto = photometric === 0;
+    const palStride = isPalette ? (1 << bps) : 0;
 
     for (let i = 0; i < totalPx; i++) {
       const base = i * spp * bytesPerSample;
-      if (isColor) {
+      if (isPalette) {
+        const idxVal = bps === 8 ? rawPixels[base] : dvRaw.getUint16(base, le);
+        const ci = Math.min(palStride - 1, idxVal);
+        const rv = colorMap[ci] / 65535;
+        const gv = colorMap[palStride + ci] / 65535;
+        const bv = colorMap[palStride * 2 + ci] / 65535;
+        rArr[i] = rv; gArr[i] = gv; bArr[i] = bv;
+        const lum = 0.299 * rv + 0.587 * gv + 0.114 * bv;
+        if (lum < minVal) minVal = lum;
+        if (lum > maxVal) maxVal = lum;
+      } else if (isCmyk) {
+        const c = readSample(base);
+        const m = readSample(base + bytesPerSample);
+        const yv = readSample(base + bytesPerSample * 2);
+        const k = readSample(base + bytesPerSample * 3);
+        const rv = (1 - c) * (1 - k);
+        const gv = (1 - m) * (1 - k);
+        const bv = (1 - yv) * (1 - k);
+        rArr[i] = rv; gArr[i] = gv; bArr[i] = bv;
+        const lum = 0.299 * rv + 0.587 * gv + 0.114 * bv;
+        if (lum < minVal) minVal = lum;
+        if (lum > maxVal) maxVal = lum;
+      } else if (isColor) {
         const rv = readSample(base);
         const gv = readSample(base + bytesPerSample);
         const bv = readSample(base + bytesPerSample * 2);
@@ -3162,7 +3375,81 @@ const TiffDecoder = (() => {
     };
   }
 
-  return { decode };
+  // Encode an HTMLCanvasElement as a lossless uncompressed 24-bit RGB Baseline TIFF with exact DPI metadata!
+  function encodeRgbTiff(canvas, dpi = 300) {
+    const w = canvas.width, h = canvas.height;
+    const rgba = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    return buildWithResUnit(w, h, rgba, Math.max(72, Math.round(dpi)));
+  }
+
+  function buildWithResUnit(w, h, rgba, dpi) {
+    const pixelBytes = w * h * 3;
+    const numEntries = 12;
+    const ifdOffset = 8;
+    const ifdSize = 2 + numEntries * 12 + 4; // 150 bytes
+    const bpsOffset = ifdOffset + ifdSize;   // 158
+    const xResOffset = bpsOffset + 6;        // 164
+    const yResOffset = xResOffset + 8;       // 172
+    const dataOffset = yResOffset + 8;       // 180
+
+    const buf = new ArrayBuffer(dataOffset + pixelBytes);
+    const dv = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+
+    dv.setUint16(0, 0x4949, false);
+    dv.setUint16(2, 42, true);
+    dv.setUint32(4, ifdOffset, true);
+
+    let pos = ifdOffset;
+    dv.setUint16(pos, numEntries, true); pos += 2;
+    const writeTag = (tag, type, count, val) => {
+      dv.setUint16(pos, tag, true);
+      dv.setUint16(pos + 2, type, true);
+      dv.setUint32(pos + 4, count, true);
+      if (type === 3 && count === 1) dv.setUint16(pos + 8, val, true);
+      else dv.setUint32(pos + 8, val, true);
+      pos += 12;
+    };
+
+    writeTag(256, 4, 1, w);            // ImageWidth
+    writeTag(257, 4, 1, h);            // ImageLength
+    writeTag(258, 3, 3, bpsOffset);    // BitsPerSample = [8, 8, 8]
+    writeTag(259, 3, 1, 1);            // Compression = 1 (None)
+    writeTag(262, 3, 1, 2);            // Photometric = 2 (RGB)
+    writeTag(273, 4, 1, dataOffset);   // StripOffsets
+    writeTag(277, 3, 1, 3);            // SamplesPerPixel = 3
+    writeTag(278, 4, 1, h);            // RowsPerStrip
+    writeTag(279, 4, 1, pixelBytes);   // StripByteCounts
+    writeTag(282, 5, 1, xResOffset);   // XResolution
+    writeTag(283, 5, 1, yResOffset);   // YResolution
+    writeTag(296, 3, 1, 2);            // ResolutionUnit = 2 (Inch)
+    dv.setUint32(pos, 0, true);        // Next IFD offset = 0
+
+    // Extra tag payloads
+    dv.setUint16(bpsOffset, 8, true);
+    dv.setUint16(bpsOffset + 2, 8, true);
+    dv.setUint16(bpsOffset + 4, 8, true);
+    dv.setUint32(xResOffset, dpi * 1000, true);
+    dv.setUint32(xResOffset + 4, 1000, true);
+    dv.setUint32(yResOffset, dpi * 1000, true);
+    dv.setUint32(yResOffset + 4, 1000, true);
+
+    // RGB pixels (composite against white if transparent)
+    let j = dataOffset;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const a = rgba[i + 3] / 255;
+      if (a >= 0.999) {
+        u8[j++] = rgba[i]; u8[j++] = rgba[i + 1]; u8[j++] = rgba[i + 2];
+      } else {
+        u8[j++] = Math.round(rgba[i] * a + 255 * (1 - a));
+        u8[j++] = Math.round(rgba[i + 1] * a + 255 * (1 - a));
+        u8[j++] = Math.round(rgba[i + 2] * a + 255 * (1 - a));
+      }
+    }
+    return new Blob([buf], { type: 'image/tiff' });
+  }
+
+  return { decode, encodeRgbTiff };
 })();
 
 
@@ -3278,22 +3565,23 @@ const DemoGels = (() => {
       image: { width: w, height: h, r, g, b, bitDepth: 16, rawMax: 65535, isGrayscale: true, fileName: 'Demo_DNA_Agarose_EtBr.tif' },
       setup: {
         preset: 'dna-dark',
+        layout: { printWidthMm: 78 },
         lanes: {
-          enabled: true, count: 10, startX, endX,
+          enabled: true, count: 10, startX, endX, fontSize: 7,
           labels: ['M', 'WT-1', 'WT-2', 'KO-1', 'KO-2', 'OE-1', 'OE-2', 'Mut-1', 'Mut-2', 'NTC']
         },
         markers: [{
           id: 'mk_dna_1', side: 'left', unit: 'bp', presetName: 'DL2000',
-          fontSize: 13, tickLength: 7, color: '#ffffff', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#ffffff', showUnitHeader: true,
           bands: dl2000.map((b, i) => ({
             id: 'mb_' + i, value: b.bp, label: String(b.bp),
             y: (bpToY(b.bp) + 7 * Math.pow((startX - 0.5) * 2, 2)) / h
           }))
         }],
         brackets: [
-          { id: 'br_1', startLane: 1, endLane: 2, label: 'Wild-Type', rowLevel: 0, color: '#ffffff', fontSize: 12 },
-          { id: 'br_2', startLane: 3, endLane: 4, label: 'Knockout', rowLevel: 0, color: '#ffffff', fontSize: 12 },
-          { id: 'br_3', startLane: 5, endLane: 6, label: 'Overexpr.', rowLevel: 0, color: '#ffffff', fontSize: 12 }
+          { id: 'br_1', startLane: 1, endLane: 2, label: 'Wild-Type', rowLevel: 0, color: '#ffffff', fontSize: 7 },
+          { id: 'br_2', startLane: 3, endLane: 4, label: 'Knockout', rowLevel: 0, color: '#ffffff', fontSize: 7 },
+          { id: 'br_3', startLane: 5, endLane: 6, label: 'Overexpr.', rowLevel: 0, color: '#ffffff', fontSize: 7 }
         ]
       }
     };
@@ -3373,21 +3661,22 @@ const DemoGels = (() => {
       image: { width: w, height: h, r, g, b, bitDepth: 8, rawMax: 255, isGrayscale: false, fileName: 'Demo_SDS_PAGE_Coomassie.png' },
       setup: {
         preset: 'coomassie-color',
+        layout: { printWidthMm: 68 },
         lanes: {
-          enabled: true, count: 8, startX, endX,
+          enabled: true, count: 8, startX, endX, fontSize: 7,
           labels: ['M', 'Unind', 'Ind', 'Pellet', 'Sup', 'FT', 'Wash', 'Elution']
         },
         markers: [{
           id: 'mk_prot_1', side: 'left', unit: 'kDa', presetName: 'Protein 10-180',
-          fontSize: 13, tickLength: 7, color: '#111111', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
           bands: markerBands.map((b, i) => ({
             id: 'mp_' + i, value: b.kda, label: String(b.kda), y: kdaToY(b.kda) / h
           }))
         }],
         annotations: [{
           id: 'an_target_1', type: 'pointer', x: 0.95, y: kdaToY(targetKda) / h,
-          x2: 1.03, y2: kdaToY(targetKda) / h,
-          text: 'His-Target (52 kDa)', color: '#dc2626', strokeWidth: 2, fontSize: 13, bold: true
+          x2: 1.04, y2: kdaToY(targetKda) / h,
+          text: 'His-Target (52 kDa)', color: '#dc2626', strokeWidth: 0.9, fontSize: 7, bold: true
         }]
       }
     };
@@ -3433,24 +3722,27 @@ const DemoGels = (() => {
       image: { width: w, height: h, r, g, b, bitDepth: 16, rawMax: 65535, isGrayscale: true, fileName: 'Demo_WesternBlot_ECL.tif' },
       setup: {
         preset: 'wb',
+        layout: { printWidthMm: 60 },
         lanes: {
-          enabled: false, count: 6, startX, endX, position: 'bottom',
+          enabled: false, count: 6, startX, endX, position: 'bottom', fontSize: 7,
           labels: ['1', '2', '3', '4', '5', '6']
         },
         matrix: {
           enabled: true,
+          fontSize: 7,
+          rowHeight: 10,
           showDivider: true,
           showRowLines: false,
           titleAlign: 'right',
           rows: [
             { id: 'mx_1', title: 'Drug A', values: ['-', '+', '+', '+', '+', '+'] },
-            { id: 'mx_2', title: 'Dose (μM)', values: ['', '0.5', '2', '5', '10', '10'] },
+            { id: 'mx_2', type: 'text', title: 'Dose (μM)', values: ['', '0.5', '2', '5', '10', '10'] },
             { id: 'mx_3', title: 'Inhibitor', values: ['-', '-', '-', '-', '-', '+'] }
           ]
         },
         markers: [{
           id: 'mk_wb_1', side: 'left', unit: 'kDa', presetName: 'Custom',
-          fontSize: 13, tickLength: 6, color: '#111111', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
           bands: [
             { id: 'mw_1', value: 70, label: '70', y: 0.24 },
             { id: 'mw_2', value: 55, label: '55', y: 0.44 },
@@ -3459,8 +3751,8 @@ const DemoGels = (() => {
           ]
         }],
         annotations: [
-          { id: 'an_wb_1', type: 'pointer', x: 0.96, y: 0.36, x2: 1.03, y2: 0.36, text: 'p-AKT (60 kDa)', color: '#111111', strokeWidth: 1.8, fontSize: 13, bold: true },
-          { id: 'an_wb_2', type: 'pointer', x: 0.96, y: 0.72, x2: 1.03, y2: 0.72, text: 'GAPDH (37 kDa)', color: '#111111', strokeWidth: 1.8, fontSize: 13, bold: true }
+          { id: 'an_wb_1', type: 'pointer', x: 0.96, y: 0.36, x2: 1.04, y2: 0.36, text: 'p-AKT (60 kDa)', color: '#111111', strokeWidth: 0.9, fontSize: 7, bold: true },
+          { id: 'an_wb_2', type: 'pointer', x: 0.96, y: 0.72, x2: 1.04, y2: 0.72, text: 'GAPDH (37 kDa)', color: '#111111', strokeWidth: 0.9, fontSize: 7, bold: true }
         ]
       }
     };
@@ -3531,22 +3823,23 @@ const DemoGels = (() => {
       ],
       setup: {
         preset: 'dna-dark',
+        layout: { printWidthMm: 42 },
         multichannel: {
           enabled: true,
           layout: 'horizontal',
           blend: 'screen',
           showMerge: true,
           showTitles: true,
-          gap: 18,
-          titleFontSize: 13
+          gap: 6,
+          titleFontSize: 7
         },
         lanes: {
-          enabled: true, count: 6, startX: 0.13, endX: 0.89,
+          enabled: true, count: 6, startX: 0.13, endX: 0.89, fontSize: 6.5,
           labels: ['M', 'Ctrl', '5m', '15m', '30m', '+Inh']
         },
         markers: [{
           id: 'mk_mc_1', side: 'left', unit: 'kDa', presetName: 'Custom',
-          fontSize: 13, tickLength: 6, color: '#ffffff', showUnitHeader: true,
+          fontSize: 7, tickLength: 3, color: '#ffffff', showUnitHeader: true,
           bands: [
             { id: 'mmc_1', value: 55, label: '55', y: 0.22 },
             { id: 'mmc_2', value: 40, label: '40', y: 0.48 },
@@ -3554,8 +3847,8 @@ const DemoGels = (() => {
           ]
         }],
         annotations: [
-          { id: 'an_mc_1', type: 'pointer', x: 0.96, y: 0.38, x2: 1.03, y2: 0.38, text: 'p-ERK / t-ERK (44/42 kDa)', color: '#facc15', strokeWidth: 1.8, fontSize: 12, bold: true },
-          { id: 'an_mc_2', type: 'pointer', x: 0.96, y: 0.74, x2: 1.03, y2: 0.74, text: 'β-Actin (37 kDa)', color: '#ff4d6d', strokeWidth: 1.8, fontSize: 12, bold: true }
+          { id: 'an_mc_1', type: 'pointer', x: 0.96, y: 0.38, x2: 1.03, y2: 0.38, text: 'p-ERK / t-ERK (44/42 kDa)', color: '#facc15', strokeWidth: 0.9, fontSize: 6.5, bold: true },
+          { id: 'an_mc_2', type: 'pointer', x: 0.96, y: 0.74, x2: 1.03, y2: 0.74, text: 'β-Actin (37 kDa)', color: '#ff4d6d', strokeWidth: 0.9, fontSize: 6.5, bold: true }
         ]
       }
     };
@@ -3638,7 +3931,7 @@ const DemoGels = (() => {
           markerRef: Object.assign(createDefaultMarkerRef(), { enabled: false, opacity: 0.55, blend: 'multiply', hideOnExport: true, fileName: haMkImg.fileName }),
           markers: [{
             id: 'mk_wb1', side: 'left', unit: 'kDa', presetName: 'Custom',
-            fontSize: 15, tickLength: 6, color: '#111111', showUnitHeader: true,
+            fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
             bands: [
               { id: 'mwb1_1', value: 55, label: '55', y: 0.34 },
               { id: 'mwb1_2', value: 40, label: '40', y: 0.78 }
@@ -3652,7 +3945,7 @@ const DemoGels = (() => {
           markerRef: Object.assign(createDefaultMarkerRef(), { enabled: false, opacity: 0.55, blend: 'multiply', hideOnExport: true, fileName: tubMkImg.fileName }),
           markers: [{
             id: 'mk_wb2', side: 'left', unit: 'kDa', presetName: 'Custom',
-            fontSize: 15, tickLength: 6, color: '#111111', showUnitHeader: true,
+            fontSize: 7, tickLength: 3, color: '#111111', showUnitHeader: true,
             bands: [
               { id: 'mwb2_1', value: 55, label: '55', y: 0.32 },
               { id: 'mwb2_2', value: 40, label: '40', y: 0.77 }
@@ -3665,21 +3958,21 @@ const DemoGels = (() => {
         wbStack: {
           enabled: true,
           activePanelId: 'wb_p1',
-          targetWidth: 360,
-          gap: 16,
+          targetWidthMm: 45,
+          gap: 6,
           titlePos: 'bottom',
-          titleFontSize: 16,
+          titleFontSize: 7,
           titleBold: false,
           unitTopOnly: true
         },
         lanes: {
           enabled: false, count: 3, startX: 0.20, endX: 0.80,
-          labels: ['WT', '162TAG-', '162TAG+'], fontSize: 14, bold: false
+          labels: ['WT', '162TAG-', '162TAG+'], fontSize: 7, bold: false
         },
         matrix: {
           enabled: true,
-          fontSize: 15,
-          rowHeight: 24,
+          fontSize: 7,
+          rowHeight: 10.5,
           showDivider: false,
           showRowLines: false,
           titleAlign: 'right',
@@ -3690,7 +3983,7 @@ const DemoGels = (() => {
           ]
         },
         brackets: [
-          { id: 'br_wb1', startLane: 1, endLane: 2, label: '162TAG', style: 'underline', rowLevel: 0, offsetX: 0, offsetY: 28, color: '#111111', fontSize: 15 }
+          { id: 'br_wb1', startLane: 1, endLane: 2, label: '162TAG', style: 'underline', rowLevel: 0, offsetX: 0, offsetY: 12.5, color: '#111111', fontSize: 7 }
         ],
         markers: [],
         annotations: []
@@ -3766,7 +4059,7 @@ const ImagePipeline = (() => {
   let rawGray = null;
   let rawGrayW = 0, rawGrayH = 0;
 
-  function renderFloatToCanvas(imgObj, targetCanvas) {
+  function renderFloatToCanvas(imgObj, targetCanvas, autoNormalize = false) {
     const c = targetCanvas || document.createElement('canvas');
     c.width = imgObj.width;
     c.height = imgObj.height;
@@ -3774,10 +4067,15 @@ const ImagePipeline = (() => {
     const id = ctx.createImageData(imgObj.width, imgObj.height);
     const d = id.data;
     const n = imgObj.width * imgObj.height;
+    let lo = 0, invSpan = 1;
+    if (autoNormalize && imgObj.bitDepth >= 16 && imgObj.maxVal > 0 && imgObj.maxVal < 0.75) {
+      lo = Math.max(0, imgObj.minVal || 0);
+      invSpan = 1 / Math.max(1e-5, imgObj.maxVal - lo);
+    }
     for (let i = 0; i < n; i++) {
-      d[i * 4]     = Math.max(0, Math.min(255, Math.round(imgObj.r[i] * 255)));
-      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(imgObj.g[i] * 255)));
-      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(imgObj.b[i] * 255)));
+      d[i * 4]     = Math.max(0, Math.min(255, Math.round((imgObj.r[i] - lo) * invSpan * 255)));
+      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((imgObj.g[i] - lo) * invSpan * 255)));
+      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round((imgObj.b[i] - lo) * invSpan * 255)));
       d[i * 4 + 3] = 255;
     }
     ctx.putImageData(id, 0, 0);
@@ -3817,7 +4115,7 @@ const ImagePipeline = (() => {
 
   // Marker Reference Photo store management
   function setMarkerRefSource(key, imgObj) {
-    markerRefSources.set(key, { img: imgObj, rawCanvas: renderFloatToCanvas(imgObj) });
+    markerRefSources.set(key, { img: imgObj, rawCanvas: renderFloatToCanvas(imgObj, null, true) });
   }
   function getMarkerRefSource(key) {
     const entry = markerRefSources.get(key);
@@ -3935,6 +4233,41 @@ const ImagePipeline = (() => {
     for (let i = 0; i < 256; i++) { acc += histogram[i]; if (acc >= highCut) { hi = i; break; } }
     if (hi <= lo + 1) { lo = 0; hi = 255; }
     return { black: +(lo / 255 * 100).toFixed(1), white: +(hi / 255 * 100).toFixed(1) };
+  }
+
+  // High-precision auto-levels directly from a raw float image (handles dim 16-bit ChemiDoc/Bio-Rad TIFFs accurately!)
+  function computeAutoLevelsForImage(srcImg) {
+    if (!srcImg || !srcImg.r || !srcImg.r.length) return computeAutoLevels();
+    const n = srcImg.r.length;
+    let maxV = 0;
+    const step = n > 250000 ? Math.ceil(n / 250000) : 1;
+    const isGray = !!srcImg.isGrayscale;
+    const sr = srcImg.r, sg = srcImg.g, sb = srcImg.b;
+    for (let i = 0; i < n; i += step) {
+      const lum = isGray ? sr[i] : (0.299 * sr[i] + 0.587 * sg[i] + 0.114 * sb[i]);
+      if (lum > maxV) maxV = lum;
+    }
+    if (maxV <= 1e-6) return { black: 0, white: 100 };
+    const rangeTop = maxV < 0.75 ? Math.min(1, maxV * 1.05) : 1.0;
+    const bins = 1024;
+    const hist = new Uint32Array(bins);
+    let total = 0;
+    for (let i = 0; i < n; i += step) {
+      const lum = isGray ? sr[i] : (0.299 * sr[i] + 0.587 * sg[i] + 0.114 * sb[i]);
+      const b = Math.max(0, Math.min(bins - 1, Math.floor((lum / rangeTop) * (bins - 1))));
+      hist[b]++;
+      total++;
+    }
+    if (total === 0) return { black: 0, white: 100 };
+    const lowCut = total * 0.002, highCut = total * 0.998;
+    let acc = 0, lo = 0, hi = bins - 1;
+    for (let i = 0; i < bins; i++) { acc += hist[i]; if (acc >= lowCut) { lo = i; break; } }
+    acc = 0;
+    for (let i = 0; i < bins; i++) { acc += hist[i]; if (acc >= highCut) { hi = i; break; } }
+    let blk = +(lo / (bins - 1) * rangeTop * 100).toFixed(2);
+    let wht = +(hi / (bins - 1) * rangeTop * 100).toFixed(2);
+    if (wht <= blk + 0.5) { blk = 0; wht = Math.max(1, +(rangeTop * 100).toFixed(1)); }
+    return { black: Math.max(0, Math.min(99, blk)), white: Math.max(0.5, Math.min(100, wht)) };
   }
 
   function toneSourceToCanvas(srcImg, adjust, outCanvas, cacheObj, updateHist = false) {
@@ -4340,7 +4673,7 @@ const ImagePipeline = (() => {
   }
 
   return {
-    setSource, getSource, clearSource, getHistogram, computeAutoLevels,
+    setSource, getSource, clearSource, getHistogram, computeAutoLevels, computeAutoLevelsForImage,
     process, getCanvases, getProcessedGray, getRawGray, sampleIntensityAt,
     setChannelSource, getChannelSource, removeChannelSource, clearChannelSources, getMcPanels,
     setMarkerRefSource, getMarkerRefSource, removeMarkerRefSource, clearMarkerRefSources, getMainMarkerRefCanvas,
@@ -4354,6 +4687,9 @@ const ImagePipeline = (() => {
 // Application State, Presets, Ladder Templates, Multi-Channel Config & Undo/Redo Stack
 
 const GELTOOL_VERSION = 'v1.0.0';
+const PT_PER_MM = 72 / 25.4;
+function mmToPt(mm) { return +(Number(mm || 0) * PT_PER_MM).toFixed(2); }
+function ptToMm(pt) { return +(Number(pt || 0) / PT_PER_MM).toFixed(2); }
 
 const LADDER_PRESETS = {
   'DL2000': { unit: 'bp', bands: [2000, 1000, 750, 500, 250, 100] },
@@ -4374,35 +4710,35 @@ const SUBBAND_COLORS = ['#14b8a6', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '
 const GEL_PRESETS = {
   'dna-dark': {
     channel: 'lum', lut: 'none', invert: false,
-    bgColor: '#000000', borderColor: '#444444', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#444444', borderWidth: 0.75, textColor: '#ffffff'
   },
   'dna-inv': {
     channel: 'lum', lut: 'none', invert: true,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'coomassie': {
     channel: 'r', lut: 'none', invert: false,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'coomassie-color': {
     channel: 'orig', lut: 'none', invert: false,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'wb': {
     channel: 'lum', lut: 'none', invert: false,
-    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 1, textColor: '#111111'
+    bgColor: '#ffffff', borderColor: '#111111', borderWidth: 0.75, textColor: '#111111'
   },
   'sybr': {
     channel: 'lum', lut: 'green', invert: false,
-    bgColor: '#000000', borderColor: '#334155', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#334155', borderWidth: 0.75, textColor: '#ffffff'
   },
   'etbr': {
     channel: 'lum', lut: 'orange', invert: false,
-    bgColor: '#000000', borderColor: '#334155', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#334155', borderWidth: 0.75, textColor: '#ffffff'
   },
   'fire': {
     channel: 'lum', lut: 'fire', invert: false,
-    bgColor: '#000000', borderColor: '#334155', borderWidth: 1, textColor: '#ffffff'
+    bgColor: '#000000', borderColor: '#334155', borderWidth: 0.75, textColor: '#ffffff'
   }
 };
 
@@ -4450,18 +4786,18 @@ function createDefaultState() {
       blend: 'screen',      // 'screen' | 'max' | 'multiply'
       showMerge: true,
       showTitles: true,
-      gap: 18,
-      titleFontSize: 13,
+      gap: 6,
+      titleFontSize: 7,
       titleOffsetY: 0,
       channels: [] // { id, name, color, visible, black, white, gain, invert, offsetX, offsetY }
     },
     wbStack: {
       enabled: false,
       activePanelId: null,
-      targetWidth: 460,
-      gap: 18,
+      targetWidthMm: 45, // 45 mm blot strip -> ~60-65 mm total figure (1/4–1/3 A4)
+      gap: 6,
       titlePos: 'bottom', // 'bottom' | 'left' | 'right' | 'top' | 'none'
-      titleFontSize: 15,
+      titleFontSize: 7,
       titleBold: false,
       titleOffsetX: 0,
       titleOffsetY: 0,
@@ -4470,14 +4806,16 @@ function createDefaultState() {
       panels: [] // { id, title, visible, adjust, markerRef, markers }
     },
     layout: {
+      coordUnit: 'pt',
+      printWidthMm: 65, // ~1/3 A4 default physical print width
       autoMargin: true,
-      extraPadding: 16,
-      marginTop: 72,
-      marginBottom: 28,
-      marginLeft: 90,
-      marginRight: 90,
+      extraPadding: 6,
+      marginTop: 28,
+      marginBottom: 12,
+      marginLeft: 34,
+      marginRight: 34,
       bgColor: '#ffffff',
-      borderWidth: 1,
+      borderWidth: 0.75,
       borderColor: '#111111',
       fontFamily: 'Arial, Helvetica, sans-serif',
       textColor: '#111111'
@@ -4491,7 +4829,7 @@ function createDefaultState() {
       labels: ['M', '1', '2', '3', '4', '5', '6', '7'],
       position: 'belowMatrix', // 'belowMatrix' | 'aboveMatrix' | 'bottom'
       angle: 0,
-      fontSize: 14,
+      fontSize: 7,
       bold: true,
       offsetY: 0,
       alignMode: 'single', // 'single' | 'all'
@@ -4501,8 +4839,8 @@ function createDefaultState() {
     matrix: {
       enabled: false,
       rows: [],
-      fontSize: 13,
-      rowHeight: 22,
+      fontSize: 7,
+      rowHeight: 10,
       showDivider: true,
       showRowLines: false,
       titleAlign: 'right', // 'right' | 'left'
@@ -5759,32 +6097,32 @@ const GelRenderer = (() => {
 
     if (desc.mode === 'wbStack') {
       const wb = state.wbStack;
-      const uW = Math.max(160, Math.min(1200, wb.targetWidth || 460));
-      const gap = Math.max(0, wb.gap ?? 18);
+      const uW = Math.max(55, Math.min(600, mmToPt(wb.targetWidthMm || 45)));
+      const gap = Math.max(0, wb.gap ?? 6);
       const titlePos = wb.titlePos || 'bottom';
-      const titleFs = wb.titleFontSize || 15;
+      const titleFs = wb.titleFontSize || 7;
       const titleBold = !!wb.titleBold;
       const showTitles = titlePos !== 'none';
-      const topH = (showTitles && titlePos === 'top') ? (titleFs + 8) : 0;
-      const botH = (showTitles && titlePos === 'bottom') ? (titleFs + 10) : 0;
+      const topH = (showTitles && titlePos === 'top') ? (titleFs + 3.5) : 0;
+      const botH = (showTitles && titlePos === 'bottom') ? (titleFs + 4.5) : 0;
       const tOffX = wb.titleOffsetX || 0;
       const tOffY = wb.titleOffsetY || 0;
 
       let cursorY = 0;
       panels.forEach((p, idx) => {
         const aspect = p.canvas.height / Math.max(1, p.canvas.width);
-        const rh = Math.max(24, Math.round(uW * aspect));
+        const rh = Math.max(12, +(uW * aspect).toFixed(2));
         const ry = cursorY + topH;
         let titleX = uW / 2, titleY = null, titleAlign = 'center', titleBaseline = 'bottom';
         if (showTitles && p.title) {
           if (titlePos === 'bottom') {
-            titleX = uW / 2 + tOffX; titleY = ry + rh + 6 + tOffY; titleAlign = 'center'; titleBaseline = 'top';
+            titleX = uW / 2 + tOffX; titleY = ry + rh + 3 + tOffY; titleAlign = 'center'; titleBaseline = 'top';
           } else if (titlePos === 'top') {
-            titleX = uW / 2 + tOffX; titleY = ry - 5 + tOffY; titleAlign = 'center'; titleBaseline = 'bottom';
+            titleX = uW / 2 + tOffX; titleY = ry - 2.5 + tOffY; titleAlign = 'center'; titleBaseline = 'bottom';
           } else if (titlePos === 'left') {
-            titleX = -12 + tOffX; titleY = ry + rh / 2 + tOffY; titleAlign = 'right'; titleBaseline = 'middle';
+            titleX = -6 + tOffX; titleY = ry + rh / 2 + tOffY; titleAlign = 'right'; titleBaseline = 'middle';
           } else if (titlePos === 'right') {
-            titleX = uW + 12 + tOffX; titleY = ry + rh / 2 + tOffY; titleAlign = 'left'; titleBaseline = 'middle';
+            titleX = uW + 6 + tOffX; titleY = ry + rh / 2 + tOffY; titleAlign = 'left'; titleBaseline = 'middle';
           }
         }
         rects.push({
@@ -5806,21 +6144,27 @@ const GelRenderer = (() => {
         titleBold,
         titleBarH: topH,
         panelW: uW,
-        panelH: rects[0] ? rects[0].rh : 120,
+        panelH: rects[0] ? rects[0].rh : 40,
         blockW: uW,
-        blockH: Math.max(40, cursorY),
+        blockH: Math.max(20, +cursorY.toFixed(2)),
         rects
       };
     }
 
     const mc = state.multichannel;
-    const gap = desc.isCollage ? (mc.gap ?? 18) : 0;
+    const gap = desc.isCollage ? (mc.gap ?? 6) : 0;
     const showTitles = desc.isCollage && mc.showTitles;
-    const titleFs = mc.titleFontSize || 13;
-    const titleBarH = showTitles ? (titleFs + 10) : 0;
+    const titleFs = mc.titleFontSize || 7;
+    const titleBarH = showTitles ? (titleFs + 4.5) : 0;
 
-    const pW = panels[0].canvas.width;
-    const pH = panels[0].canvas.height;
+    // True physical width in pt (preserves full original resolution inside PDF/SVG/PNG!)
+    const rawW = Math.max(1, panels[0].canvas.width);
+    const rawH = Math.max(1, panels[0].canvas.height);
+    const baseWidthMm = (isCropMode && state.wbStack?.enabled)
+      ? (state.wbStack.targetWidthMm || 45)
+      : (state.layout?.printWidthMm || 65);
+    const pW = Math.max(55, Math.min(600, mmToPt(baseWidthMm)));
+    const pH = Math.max(12, +(pW * (rawH / rawW)).toFixed(2));
     let blockW = pW, blockH = pH;
 
     if (!desc.isCollage || desc.mode === 'merge') {
@@ -5829,14 +6173,14 @@ const GelRenderer = (() => {
     } else if (desc.mode === 'horizontal') {
       panels.forEach((p, idx) => {
         const rx = idx * (pW + gap);
-        rects.push({ ...p, rx, ry: titleBarH, rw: pW, rh: pH, titleY: showTitles ? (titleBarH - 6) : null });
+        rects.push({ ...p, rx, ry: titleBarH, rw: pW, rh: pH, titleY: showTitles ? (titleBarH - 2.5) : null });
       });
       blockW = panels.length * pW + (panels.length - 1) * gap;
       blockH = titleBarH + pH;
     } else if (desc.mode === 'vertical') {
       panels.forEach((p, idx) => {
         const ry = idx * (pH + gap + titleBarH) + titleBarH;
-        rects.push({ ...p, rx: 0, ry, rw: pW, rh: pH, titleY: showTitles ? (ry - 6) : null });
+        rects.push({ ...p, rx: 0, ry, rw: pW, rh: pH, titleY: showTitles ? (ry - 2.5) : null });
       });
       blockW = pW;
       blockH = panels.length * (pH + titleBarH) + (panels.length - 1) * gap;
@@ -5848,7 +6192,7 @@ const GelRenderer = (() => {
         const r = Math.floor(idx / cols);
         const rx = c * (pW + gap);
         const ry = r * (pH + gap + titleBarH) + titleBarH;
-        rects.push({ ...p, rx, ry, rw: pW, rh: pH, titleY: showTitles ? (ry - 6) : null });
+        rects.push({ ...p, rx, ry, rw: pW, rh: pH, titleY: showTitles ? (ry - 2.5) : null });
       });
       blockW = cols * pW + (cols - 1) * gap;
       blockH = rows * (pH + titleBarH) + (rows - 1) * gap;
@@ -5872,13 +6216,15 @@ const GelRenderer = (() => {
   function drawMarkerRefOverlay(ctx, refCanvas, mr, px, py, pw, ph, isExport) {
     if (!refCanvas || !mr || !mr.enabled) return;
     if (isExport && mr.hideOnExport !== false) return;
+    const sx = pw / Math.max(1, refCanvas.width);
+    const sy = ph / Math.max(1, refCanvas.height);
     ctx.save();
     ctx.beginPath();
     ctx.rect(px, py, pw, ph);
     ctx.clip();
     ctx.globalAlpha = Math.max(0, Math.min(1, mr.opacity ?? 0.45));
     ctx.globalCompositeOperation = mr.blend || 'multiply';
-    ctx.drawImage(refCanvas, px + (mr.offsetX || 0), py + (mr.offsetY || 0), pw, ph);
+    ctx.drawImage(refCanvas, px + (mr.offsetX || 0) * sx, py + (mr.offsetY || 0) * sy, pw, ph);
     ctx.restore();
   }
 
@@ -5893,12 +6239,10 @@ const GelRenderer = (() => {
     out.height = p.canvas.height;
     const octx = out.getContext('2d');
     octx.drawImage(p.canvas, 0, 0);
-    const sx = p.canvas.width / Math.max(1, p.rw || p.canvas.width);
-    const sy = p.canvas.height / Math.max(1, p.rh || p.canvas.height);
     octx.save();
     octx.globalAlpha = Math.max(0, Math.min(1, mr.opacity ?? 0.45));
     octx.globalCompositeOperation = mr.blend || 'multiply';
-    octx.drawImage(refCvs, (mr.offsetX || 0) * sx, (mr.offsetY || 0) * sy, out.width, out.height);
+    octx.drawImage(refCvs, mr.offsetX || 0, mr.offsetY || 0, out.width, out.height);
     octx.restore();
     return out;
   }
@@ -5908,7 +6252,7 @@ const GelRenderer = (() => {
     const y1 = gelY + an.y * gelH;
     const x2 = gelX + (an.x2 ?? (an.x + 0.15)) * gelW;
     const rawY2 = gelY + (an.y2 ?? an.y) * gelH;
-    const y2 = Math.abs(rawY2 - y1) < 4 ? y1 : rawY2;
+    const y2 = Math.abs(rawY2 - y1) < 2 ? y1 : rawY2;
     const onRight = x2 >= x1;
     return { tipX: x1, tipY: y1, tailX: x2, tailY: y2, onRight };
   }
@@ -5918,7 +6262,7 @@ const GelRenderer = (() => {
     if (!text || !maxW || maxW <= 0) return baseFs;
     const w0 = measureTextW(text, `${bold ? 'bold ' : ''}${baseFs}px ${fontFam}`);
     if (w0 <= maxW) return baseFs;
-    return Math.max(8, Math.floor((baseFs * maxW / w0) * 10) / 10);
+    return Math.max(4.5, Math.floor((baseFs * maxW / w0) * 10) / 10);
   }
 
   // Compute exact vector polygon points for a Concentration / Time Wedge row (◢ or ◣)
@@ -5929,10 +6273,10 @@ const GelRenderer = (() => {
     const i1 = Math.max(0, Math.min(n - 1, Number(row.wedgeEnd ?? (n - 1))));
     const lo = Math.min(i0, i1), hi = Math.max(i0, i1);
     const laneStep = n > 1 ? Math.abs(laneXs[Math.min(n - 1, lo + 1)] - laneXs[lo]) * tp.rw : tp.rw * 0.25;
-    const padHalf = Math.min(laneStep * 0.34, 22);
+    const padHalf = Math.min(laneStep * 0.34, 10);
     const x0 = gelX + tp.rx + Math.min(laneXs[lo], laneXs[hi]) * tp.rw - padHalf;
     const x1 = gelX + tp.rx + Math.max(laneXs[lo], laneXs[hi]) * tp.rw + padHalf;
-    const triH = Math.max(7, Math.min(rh * 0.58, 15));
+    const triH = Math.max(3.5, Math.min(rh * 0.56, 7.5));
     const yBot = ry + triH * 0.48;
     const yTop = ry - triH * 0.52;
     const isDesc = row.wedgeDir === 'desc';
@@ -5946,17 +6290,17 @@ const GelRenderer = (() => {
   function getTopCursorStartOffset(block, state) {
     const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
     const lanePos = state.lanes.position || 'belowMatrix';
-    if (!hasMatrix || (state.lanes.enabled && lanePos === 'belowMatrix')) return 10;
+    if (!hasMatrix || (state.lanes.enabled && lanePos === 'belowMatrix')) return 4.5;
     const topMks = block.mode === 'wbStack'
       ? (block.rects[0]?.panelMarkers || [])
       : (state.markers || []);
     let maxLeftUnitFs = 0;
     for (const mk of topMks) {
       if (mk.side !== 'right' && mk.showUnitHeader && mk.unit) {
-        maxLeftUnitFs = Math.max(maxLeftUnitFs, mk.fontSize || 13);
+        maxLeftUnitFs = Math.max(maxLeftUnitFs, mk.fontSize || 7);
       }
     }
-    return maxLeftUnitFs > 0 ? (10 + maxLeftUnitFs + 5) : 10;
+    return maxLeftUnitFs > 0 ? (4.5 + maxLeftUnitFs + 3) : 4.5;
   }
 
   // Compute exact unclipped margins by measuring EVERY rendered text & annotation bounding box!
@@ -6014,16 +6358,16 @@ const GelRenderer = (() => {
 
     const expandLanesBlock = (isBottom) => {
       if (!state.lanes.enabled) return;
-      const fs = state.lanes.fontSize || 14;
+      const fs = state.lanes.fontSize || 7;
       const weight = state.lanes.bold ? 'bold ' : '';
       const fontSpec = `${weight}${fs}px ${fontFam}`;
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
       const rad = (ang * Math.PI) / 180;
       const laneOffY = state.lanes.offsetY || 0;
       const perOff = state.lanes.labelOffsets || {};
-      let maxHUsed = fs + 6;
+      let maxHUsed = fs + 3;
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = (isBottom ? (gelH + 12) : topCursorY) + laneOffY;
+      const baseY = (isBottom ? (gelH + 4.5) : topCursorY) + laneOffY;
 
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
@@ -6034,8 +6378,8 @@ const GelRenderer = (() => {
           const lx = tp.rx + laneXs[i] * tp.rw + (po.dx || 0);
           const ly = baseY + (po.dy || 0);
           if (ang === 0 || isBottom) {
-            if (isBottom) expand(lx - tw / 2, ly, lx + tw / 2, ly + fs + 4);
-            else expand(lx - tw / 2, ly - fs - 2, lx + tw / 2, ly);
+            if (isBottom) expand(lx - tw / 2, ly, lx + tw / 2, ly + fs + 2);
+            else expand(lx - tw / 2, ly - fs - 1.5, lx + tw / 2, ly);
           } else {
             const dx = Math.cos(rad) * tw;
             const dy = Math.sin(rad) * tw;
@@ -6050,38 +6394,37 @@ const GelRenderer = (() => {
           }
         }
       }
-      if (!isBottom) topCursorY -= (maxHUsed + 6);
+      if (!isBottom) topCursorY -= (maxHUsed + 3);
     };
 
     const expandMatrixBlock = () => {
       if (!hasMatrix) return;
-      const mfs = state.matrix.fontSize || 13;
-      const rh = state.matrix.rowHeight || 22;
+      const mfs = state.matrix.fontSize || 7;
+      const rh = state.matrix.rowHeight || 10;
       const mxOffY = state.matrix.offsetY || 0;
       const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const titleFont = `bold ${mfs}px ${fontFam}`;
-      const valFont = `${mfs}px ${fontFam}`;
       const rows = state.matrix.rows;
-      if (state.matrix.showDivider) topCursorY -= 4;
+      if (state.matrix.showDivider) topCursorY -= 2.5;
       for (let ri = rows.length - 1; ri >= 0; ri--) {
         const row = rows[ri];
         const ry = topCursorY - rh / 2 + mxOffY;
         const tw = measureTextW(row.title || '', titleFont);
-        expand(-12 + mxTitleOffX - tw - 6, ry - rh / 2, Math.max(0, mxTitleOffX), ry + rh / 2);
+        expand(-6 + mxTitleOffX - tw - 3, ry - rh / 2, Math.max(0, mxTitleOffX), ry + rh / 2);
         if (row.type === 'wedge') {
           for (const tp of topPanels) {
             const wg = computeWedgeGeom(row, tp, laneXs, 0, ry, rh);
-            if (wg) expand(wg.x0 - 2, ry - rh / 2, wg.x1 + 2, ry + rh / 2);
+            if (wg) expand(wg.x0 - 1.5, ry - rh / 2, wg.x1 + 1.5, ry + rh / 2);
           }
         } else {
           for (const tp of topPanels) {
             const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-            const maxCellW = Math.max(24, laneStep * 0.92);
+            const maxCellW = Math.max(10, laneStep * 0.92);
             for (let i = 0; i < state.lanes.count; i++) {
               const val = formatMatrixCell(row.values ? row.values[i] : '');
               if (!val) continue;
               const isSym = val === '+' || val === '−';
-              const effFs = fitCellFontSize(val, isSym ? mfs + 1 : mfs, isSym, maxCellW, fontFam);
+              const effFs = fitCellFontSize(val, isSym ? mfs + 0.5 : mfs, isSym, maxCellW, fontFam);
               const vw = measureTextW(val, `${isSym ? 'bold ' : ''}${effFs}px ${fontFam}`);
               const lx = tp.rx + laneXs[i] * tp.rw;
               expand(lx - vw / 2, ry - rh / 2, lx + vw / 2, ry + rh / 2);
@@ -6090,7 +6433,7 @@ const GelRenderer = (() => {
         }
         topCursorY -= rh;
       }
-      topCursorY -= 5;
+      topCursorY -= 2.5;
     };
 
     // 1 & 2. Lane Labels + Treatment Matrix (ordered by lanes.position)
@@ -6109,7 +6452,7 @@ const GelRenderer = (() => {
     if (state.brackets.length) {
       for (const tp of topPanels) {
         const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
-        const padHalf = Math.min(laneStep * 0.34, 24);
+        const padHalf = Math.min(laneStep * 0.34, 11);
         for (const br of state.brackets) {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
@@ -6117,11 +6460,11 @@ const GelRenderer = (() => {
           const byOff = br.offsetY || 0;
           const x0 = tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
           const x1 = tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
-          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
-          const fs = br.fontSize || 12;
+          const by = topCursorY - (br.rowLevel || 0) * 13 + byOff;
+          const fs = br.fontSize || 7;
           const lw = measureTextW(br.label || '', `bold ${fs}px ${fontFam}`);
           const cx = (x0 + x1) / 2;
-          expand(Math.min(x0, cx - lw / 2), by - fs - 6, Math.max(x1, cx + lw / 2), by + 6);
+          expand(Math.min(x0, cx - lw / 2), by - fs - 3, Math.max(x1, cx + lw / 2), by + 3);
         }
       }
     }
@@ -6132,17 +6475,17 @@ const GelRenderer = (() => {
         const isRight = mk.side === 'right';
         const sign = isRight ? 1 : -1;
         const edgeX = (isRight ? gelW : 0) + sign * (mk.offsetX || 0);
-        const tickLen = mk.tickLength || 7;
-        const fs = mk.fontSize || 13;
+        const tickLen = mk.tickLength || 3;
+        const fs = mk.fontSize || 7;
         const fontSpec = `bold ${fs}px ${fontFam}`;
 
         if (showUnitAllowed && mk.showUnitHeader && mk.unit) {
           const unitTxt = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
           const uw = measureTextW(unitTxt, fontSpec);
-          const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-          const uy = panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
-          if (isRight) expand(Math.min(edgeX, ux), uy - fs - 4, ux + uw + 4, uy + 4);
-          else expand(ux - uw - 4, uy - fs - 4, Math.max(edgeX, ux), uy + 4);
+          const ux = (isRight ? edgeX + tickLen + 2.5 : edgeX - tickLen - 2.5) + (mk.unitOffsetX || 0);
+          const uy = panelsForMk[0].ry - 3 + (mk.unitOffsetY || 0);
+          if (isRight) expand(Math.min(edgeX, ux), uy - fs - 2, ux + uw + 2, uy + 2);
+          else expand(ux - uw - 2, uy - fs - 2, Math.max(edgeX, ux), uy + 2);
         }
 
         for (const mp of panelsForMk) {
@@ -6150,8 +6493,8 @@ const GelRenderer = (() => {
             if (b.y < -0.005 || b.y > 1.005) continue;
             const by = mp.ry + b.y * mp.rh;
             const bwTxt = measureTextW(b.label || String(b.value), fontSpec);
-            if (isRight) expand(Math.min(gelW, edgeX), by - fs * 0.65, edgeX + tickLen + 5 + bwTxt + 4, by + fs * 0.65);
-            else expand(edgeX - tickLen - 5 - bwTxt - 4, by - fs * 0.65, Math.max(0, edgeX), by + fs * 0.65);
+            if (isRight) expand(Math.min(gelW, edgeX), by - fs * 0.65, edgeX + tickLen + 2.5 + bwTxt + 2, by + fs * 0.65);
+            else expand(edgeX - tickLen - 2.5 - bwTxt - 2, by - fs * 0.65, Math.max(0, edgeX), by + fs * 0.65);
           }
         }
       }
@@ -6175,37 +6518,37 @@ const GelRenderer = (() => {
 
     // 5. ALL Free Annotations (never clip arrows, text, pointers, triangles, boxes!)
     for (const an of state.annotations) {
-      const sw = an.strokeWidth || 2;
+      const sw = an.strokeWidth || 1;
       if (an.type === 'pointer') {
         const pg = resolvePointerGeom(an, 0, 0, gelW, gelH);
-        const fs = an.fontSize || 13;
+        const fs = an.fontSize || 7;
         const tw = measureTextW(an.text || 'Target', `${an.bold ? 'bold ' : ''}${fs}px ${fontFam}`);
         const minPy = Math.min(pg.tipY, pg.tailY) - fs * 0.75;
         const maxPy = Math.max(pg.tipY, pg.tailY) + fs * 0.75;
-        if (pg.onRight) expand(Math.min(pg.tipX, pg.tailX) - 6, minPy, pg.tailX + 6 + tw + 6, maxPy);
-        else expand(pg.tailX - 6 - tw - 6, minPy, Math.max(pg.tipX, pg.tailX) + 6, maxPy);
+        if (pg.onRight) expand(Math.min(pg.tipX, pg.tailX) - 3, minPy, pg.tailX + 3 + tw + 3, maxPy);
+        else expand(pg.tailX - 3 - tw - 3, minPy, Math.max(pg.tipX, pg.tailX) + 3, maxPy);
       } else {
         const x1 = an.x * gelW, y1 = an.y * gelH;
         const x2 = (an.x2 ?? an.x) * gelW, y2 = (an.y2 ?? an.y) * gelH;
         if (an.type === 'text') {
-          const fs = an.fontSize || 15;
+          const fs = an.fontSize || 7.5;
           const tw = measureTextW(an.text || 'Label', `${an.bold ? 'bold ' : ''}${fs}px ${fontFam}`);
-          expand(x1 - tw / 2 - 4, y1 - fs * 0.7, x1 + tw / 2 + 4, y1 + fs * 0.7);
+          expand(x1 - tw / 2 - 2, y1 - fs * 0.7, x1 + tw / 2 + 2, y1 + fs * 0.7);
         } else if (an.type === 'triangle') {
-          const sz = 7 + sw * 2.2 + 4;
+          const sz = 3.2 + sw * 1.4 + 2;
           expand(x1 - sz, y1 - sz, x1 + sz, y1 + sz);
         } else {
-          const padA = sw + 10;
+          const padA = sw + 4;
           expand(Math.min(x1, x2) - padA, Math.min(y1, y2) - padA, Math.max(x1, x2) + padA, Math.max(y1, y2) + padA);
         }
       }
     }
 
     return {
-      mTop: Math.ceil(Math.max(0, -minY) + pad),
-      mBot: Math.ceil(Math.max(0, maxY - gelH) + pad),
-      mLeft: Math.ceil(Math.max(0, -minX) + pad),
-      mRight: Math.ceil(Math.max(0, maxX - gelW) + pad)
+      mTop: +(Math.max(0, -minY) + pad).toFixed(2),
+      mBot: +(Math.max(0, maxY - gelH) + pad).toFixed(2),
+      mLeft: +(Math.max(0, -minX) + pad).toFixed(2),
+      mRight: +(Math.max(0, maxX - gelW) + pad).toFixed(2)
     };
   }
 
@@ -6224,13 +6567,13 @@ const GelRenderer = (() => {
       mRight = Math.max(0, lay.marginRight || 0);
     }
 
-    const totalW = Math.round(block.blockW + mLeft + mRight);
-    const totalH = Math.round(block.blockH + mTop + mBot);
+    const totalW = +(block.blockW + mLeft + mRight).toFixed(2);
+    const totalH = +(block.blockH + mTop + mBot).toFixed(2);
 
     return {
       block,
-      gelX: Math.round(mLeft),
-      gelY: Math.round(mTop),
+      gelX: +mLeft.toFixed(2),
+      gelY: +mTop.toFixed(2),
       gelW: Math.round(block.blockW),
       gelH: Math.round(block.blockH),
       mTop: Math.round(mTop),
@@ -6361,13 +6704,14 @@ const GelRenderer = (() => {
 
         // Active WB panel indicator (editor-only subtle outline + hitbox!)
         if (!isExport && block.mode === 'wbStack') {
+          const invZ = 1 / Math.max(0.5, opts.zoom || 1);
           layout.wbPanelHitBoxes.push({ panelId: p.id, x: px, y: py, w: p.rw, h: p.rh });
           if (p.id === state.wbStack.activePanelId) {
             ctx.save();
             ctx.strokeStyle = 'rgba(59, 130, 246, 0.78)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 3]);
-            ctx.strokeRect(px - 3, py - 3, p.rw + 6, p.rh + 6);
+            ctx.lineWidth = 1.6 * invZ;
+            ctx.setLineDash([5 * invZ, 3 * invZ]);
+            ctx.strokeRect(px - 2.5 * invZ, py - 2.5 * invZ, p.rw + 5 * invZ, p.rh + 5 * invZ);
             ctx.restore();
           }
         }
@@ -6376,6 +6720,7 @@ const GelRenderer = (() => {
 
     // Crop overlay
     if (isCropMode && opts.tempCrop) {
+      const invZ = 1 / Math.max(0.5, opts.zoom || 1);
       const c = opts.tempCrop;
       const cx = gelX + c.x * gelW, cy = gelY + c.y * gelH;
       const cw = c.w * gelW, ch = c.h * gelH;
@@ -6386,21 +6731,22 @@ const GelRenderer = (() => {
       ctx.fillRect(gelX, cy, cx - gelX, ch);
       ctx.fillRect(cx + cw, cy, gelX + gelW - (cx + cw), ch);
       ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1 * invZ;
       for (let i = 1; i <= 3; i++) {
         ctx.beginPath(); ctx.moveTo(cx, cy + (ch * i) / 4); ctx.lineTo(cx + cw, cy + (ch * i) / 4); ctx.stroke();
       }
       for (let i = 1; i <= 2; i++) {
         ctx.beginPath(); ctx.moveTo(cx + (cw * i) / 3, cy); ctx.lineTo(cx + (cw * i) / 3, cy + ch); ctx.stroke();
       }
-      ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2; ctx.strokeRect(cx, cy, cw, ch);
+      ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2 * invZ; ctx.strokeRect(cx, cy, cw, ch);
       const handles = [
         [cx, cy], [cx + cw / 2, cy], [cx + cw, cy],
         [cx, cy + ch / 2], [cx + cw, cy + ch / 2],
         [cx, cy + ch], [cx + cw / 2, cy + ch], [cx + cw, cy + ch]
       ];
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2;
-      for (const [hx, hy] of handles) { ctx.fillRect(hx - 5, hy - 5, 10, 10); ctx.strokeRect(hx - 5, hy - 5, 10, 10); }
+      const hs = 4.5 * invZ;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.6 * invZ;
+      for (const [hx, hy] of handles) { ctx.fillRect(hx - hs, hy - hs, hs * 2, hs * 2); ctx.strokeRect(hx - hs, hy - hs, hs * 2, hs * 2); }
       ctx.restore();
       return layout;
     }
@@ -6431,6 +6777,7 @@ const GelRenderer = (() => {
     layout.subBandHandleHitBoxes = [];
     if (!layout.mcTitleHitBoxes) layout.mcTitleHitBoxes = [];
 
+    const invZ = 1 / Math.max(0.5, opts.zoom || 1);
     const drawLaneGuides = () => {
       const dragIdx = opts.activeDragLaneIdx;
       const draggingLane = (dragIdx !== null && dragIdx !== undefined);
@@ -6442,10 +6789,10 @@ const GelRenderer = (() => {
         const isActiveLane = draggingLane && (dragIdx === -1 || dragIdx === i);
         const lx = gelX + tp0.rx + laneXs[i] * tp0.rw;
         ctx.strokeStyle = isActiveLane ? '#14b8a6' : 'rgba(59, 130, 246, 0.55)';
-        ctx.lineWidth = isActiveLane ? 1.8 : 1.15;
-        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = (isActiveLane ? 1.8 : 1.15) * invZ;
+        ctx.setLineDash([4 * invZ, 4 * invZ]);
         ctx.beginPath();
-        ctx.moveTo(lx, gelY + tp0.ry - 14);
+        ctx.moveTo(lx, gelY + tp0.ry - 6 * invZ);
         ctx.lineTo(lx, gelY + tp0.ry + tp0.rh);
         ctx.stroke();
 
@@ -6453,10 +6800,10 @@ const GelRenderer = (() => {
           ctx.setLineDash([]);
           ctx.fillStyle = isActiveLane ? '#14b8a6' : (state.lanes.alignMode === 'all' ? '#8b5cf6' : '#3b82f6');
           ctx.beginPath();
-          ctx.arc(lx, gelY + tp0.ry + 8, isActiveLane ? 6.5 : 5, 0, Math.PI * 2);
+          ctx.arc(lx, gelY + tp0.ry + 6 * invZ, (isActiveLane ? 5.5 : 4.2) * invZ, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.2 * invZ;
           ctx.stroke();
         }
       }
@@ -6465,18 +6812,18 @@ const GelRenderer = (() => {
 
     const drawLanesBlock = (isBottom) => {
       if (!state.lanes.enabled) return;
-      const fs = state.lanes.fontSize || 14;
+      const fs = state.lanes.fontSize || 7;
       const weight = state.lanes.bold ? 'bold ' : '';
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
       const rad = (ang * Math.PI) / 180;
       const laneOffY = state.lanes.offsetY || 0;
       const perOff = state.lanes.labelOffsets || {};
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = (isBottom ? (gelY + gelH + 10) : topCursorY) + laneOffY;
+      const baseY = (isBottom ? (gelY + gelH + 4.5) : topCursorY) + laneOffY;
       ctx.save();
       ctx.font = `${weight}${fs}px ${fontFam}`;
       ctx.fillStyle = defaultTextColor;
-      let maxHeightUsed = fs + 6;
+      let maxHeightUsed = fs + 3;
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
           const lbl = state.lanes.labels[i] ?? '';
@@ -6493,9 +6840,9 @@ const GelRenderer = (() => {
             ctx.textBaseline = isBottom ? 'top' : 'bottom';
             ctx.fillText(lbl, 0, 0);
             if (!isExport) {
-              const bx = lx - Math.max(12, tw / 2) - 4;
-              const by = isBottom ? (ly - 2) : (ly - fs - 3);
-              layout.laneHitBoxes.push({ laneIdx: i, panel: tp, x: bx, y: by, w: Math.max(24, tw) + 8, h: fs + 6, isBottom });
+              const bx = lx - Math.max(6, tw / 2) - 2;
+              const by = isBottom ? (ly - 1) : (ly - fs - 1.5);
+              layout.laneHitBoxes.push({ laneIdx: i, panel: tp, x: bx, y: by, w: Math.max(12, tw) + 4, h: fs + 3, isBottom });
             }
           } else {
             ctx.rotate(rad);
@@ -6509,20 +6856,20 @@ const GelRenderer = (() => {
               const y0 = Math.min(ly, ly + dy) - fs * 0.6;
               const x1 = Math.max(lx, lx + dx) + fs * 0.5;
               const y1 = Math.max(ly, ly + dy) + fs * 0.5;
-              layout.laneHitBoxes.push({ laneIdx: i, panel: tp, x: x0, y: y0, w: Math.max(22, x1 - x0), h: Math.max(18, y1 - y0), isBottom });
+              layout.laneHitBoxes.push({ laneIdx: i, panel: tp, x: x0, y: y0, w: Math.max(10, x1 - x0), h: Math.max(9, y1 - y0), isBottom });
             }
           }
           ctx.restore();
         }
       }
       ctx.restore();
-      if (!isBottom) topCursorY -= (maxHeightUsed + 6);
+      if (!isBottom) topCursorY -= (maxHeightUsed + 3);
     };
 
     const drawMatrixBlock = () => {
       if (!hasMatrix) return;
-      const mfs = state.matrix.fontSize || 13;
-      const rh = state.matrix.rowHeight || 22;
+      const mfs = state.matrix.fontSize || 7;
+      const rh = state.matrix.rowHeight || 10;
       const mxOffY = state.matrix.offsetY || 0;
       const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const rows = state.matrix.rows;
@@ -6530,21 +6877,21 @@ const GelRenderer = (() => {
 
       ctx.save();
       ctx.font = `bold ${mfs}px ${fontFam}`;
-      const maxTitleW = Math.max(24, ...rows.map(r => ctx.measureText(r.title || '').width));
-      const titleAnchorRight = gelX - 12 + mxTitleOffX;
+      const maxTitleW = Math.max(12, ...rows.map(r => ctx.measureText(r.title || '').width));
+      const titleAnchorRight = gelX - 6 + mxTitleOffX;
       const titleLeftX = titleAnchorRight - maxTitleW;
 
       // Optional bottom horizontal rule separating treatment matrix from gel/lanes
       if (state.matrix.showDivider) {
         ctx.strokeStyle = defaultTextColor;
         ctx.globalAlpha = 0.45;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 0.6;
         ctx.beginPath();
-        ctx.moveTo(titleLeftX, topCursorY + 1 + mxOffY);
-        ctx.lineTo(gelX + gelW, topCursorY + 1 + mxOffY);
+        ctx.moveTo(titleLeftX, topCursorY + 0.5 + mxOffY);
+        ctx.lineTo(gelX + gelW, topCursorY + 0.5 + mxOffY);
         ctx.stroke();
         ctx.globalAlpha = 1;
-        topCursorY -= 4;
+        topCursorY -= 2.5;
       }
 
       ctx.fillStyle = defaultTextColor;
@@ -6559,7 +6906,7 @@ const GelRenderer = (() => {
           ctx.save();
           ctx.strokeStyle = defaultTextColor;
           ctx.globalAlpha = 0.16;
-          ctx.lineWidth = 0.8;
+          ctx.lineWidth = 0.4;
           ctx.beginPath();
           ctx.moveTo(titleLeftX, topCursorY + mxOffY);
           ctx.lineTo(gelX + gelW, topCursorY + mxOffY);
@@ -6569,7 +6916,7 @@ const GelRenderer = (() => {
 
         // Row treatment label on the left
         ctx.font = `bold ${mfs}px ${fontFam}`;
-        const tw = Math.max(20, ctx.measureText(row.title || '').width);
+        const tw = Math.max(10, ctx.measureText(row.title || '').width);
         if (titleAlign === 'left') {
           ctx.textAlign = 'left';
           ctx.fillText(row.title || '', titleLeftX, ry);
@@ -6578,8 +6925,8 @@ const GelRenderer = (() => {
           ctx.fillText(row.title || '', titleAnchorRight, ry);
         }
         if (!isExport) {
-          const hitX = titleAlign === 'left' ? (titleLeftX - 4) : (titleAnchorRight - tw - 4);
-          layout.matrixTitleHitBoxes.push({ rowIdx: ri, x: hitX, y: ry - rh / 2, w: tw + 8, h: rh });
+          const hitX = titleAlign === 'left' ? (titleLeftX - 2) : (titleAnchorRight - tw - 2);
+          layout.matrixTitleHitBoxes.push({ rowIdx: ri, x: hitX, y: ry - rh / 2, w: tw + 4, h: rh });
         }
 
         // Per-lane values (-, +, blank, text/numbers) OR Concentration Wedge Triangle (◢ / ◣)
@@ -6595,7 +6942,7 @@ const GelRenderer = (() => {
             ctx.closePath();
             if (wg.outline) {
               ctx.strokeStyle = defaultTextColor;
-              ctx.lineWidth = 1.5;
+              ctx.lineWidth = 0.75;
               ctx.stroke();
             } else {
               ctx.fillStyle = defaultTextColor;
@@ -6607,8 +6954,8 @@ const GelRenderer = (() => {
           ctx.textAlign = 'center';
           for (const tp of topPanels) {
             const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-            const cellW = Math.max(22, Math.min(laneStep * 0.88, 72));
-            const maxTextW = Math.max(24, laneStep * 0.92);
+            const cellW = Math.max(10, Math.min(laneStep * 0.88, 36));
+            const maxTextW = Math.max(10, laneStep * 0.92);
             for (let i = 0; i < state.lanes.count; i++) {
               const lx = gelX + tp.rx + laneXs[i] * tp.rw;
               const rawVal = (row.values && row.values[i] !== undefined) ? row.values[i] : '';
@@ -6621,7 +6968,7 @@ const GelRenderer = (() => {
 
               if (disp) {
                 const isSym = disp === '+' || disp === '−';
-                const effFs = fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+                const effFs = fitCellFontSize(disp, isSym ? mfs + 0.5 : mfs, isSym, maxTextW, fontFam);
                 ctx.font = `${isSym ? 'bold ' : ''}${effFs}px ${fontFam}`;
                 ctx.fillText(disp, lx, ry);
               }
@@ -6631,7 +6978,7 @@ const GelRenderer = (() => {
         topCursorY -= rh;
       }
       ctx.restore();
-      topCursorY -= 5;
+      topCursorY -= 2.5;
     };
 
     // 4 & 5. Render Lane Labels & Condition Matrix in chosen order
@@ -6651,7 +6998,7 @@ const GelRenderer = (() => {
     if (state.brackets.length) {
       for (const tp of topPanels) {
         const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
-        const padHalf = Math.min(laneStep * 0.34, 24);
+        const padHalf = Math.min(laneStep * 0.34, 11);
         state.brackets.forEach((br, bIdx) => {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
@@ -6659,25 +7006,25 @@ const GelRenderer = (() => {
           const byOff = br.offsetY || 0;
           const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
           const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
-          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
+          const by = topCursorY - (br.rowLevel || 0) * 13 + byOff;
           const col = br.color || defaultTextColor;
-          const fs = br.fontSize || 12;
+          const fs = br.fontSize || 7;
           ctx.save();
-          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = br.style === 'underline' ? 1.8 : 1.6;
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = br.style === 'underline' ? 0.85 : 0.75;
           if (br.style === 'underline') {
             ctx.beginPath(); ctx.moveTo(x0, by); ctx.lineTo(x1, by); ctx.stroke();
           } else {
-            ctx.beginPath(); ctx.moveTo(x0, by + 5); ctx.lineTo(x0, by); ctx.lineTo(x1, by); ctx.lineTo(x1, by + 5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x0, by + 2.5); ctx.lineTo(x0, by); ctx.lineTo(x1, by); ctx.lineTo(x1, by + 2.5); ctx.stroke();
           }
           ctx.font = `${br.style === 'underline' ? '' : 'bold '}${fs}px ${fontFam}`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-          ctx.fillText(br.label || '', (x0 + x1) / 2, by - 4);
+          ctx.fillText(br.label || '', (x0 + x1) / 2, by - 2);
           if (!isExport && tp === topPanels[0]) {
             const lw = ctx.measureText(br.label || '').width;
             const cx = (x0 + x1) / 2;
-            const hx0 = Math.min(x0, cx - lw / 2) - 4;
-            const hx1 = Math.max(x1, cx + lw / 2) + 4;
-            layout.bracketHitBoxes.push({ bracket: br, idx: bIdx, x: hx0, y: by - fs - 7, w: hx1 - hx0, h: fs + 15 });
+            const hx0 = Math.min(x0, cx - lw / 2) - 2;
+            const hx1 = Math.max(x1, cx + lw / 2) + 2;
+            layout.bracketHitBoxes.push({ bracket: br, idx: bIdx, x: hx0, y: by - fs - 3.5, w: hx1 - hx0, h: fs + 7.5 });
           }
           ctx.restore();
         });
@@ -6690,18 +7037,18 @@ const GelRenderer = (() => {
         const isRight = mk.side === 'right';
         const sign = isRight ? 1 : -1;
         const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
-        const tickLen = mk.tickLength || 7;
-        const fs = mk.fontSize || 13;
+        const tickLen = mk.tickLength || 3;
+        const fs = mk.fontSize || 7;
         const col = mk.color || defaultTextColor;
 
         ctx.save();
-        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 0.75;
         ctx.font = `${block.mode === 'wbStack' ? '' : 'bold '}${fs}px ${fontFam}`;
 
         if (allowUnit && mk.showUnitHeader && mk.unit) {
           const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
-          const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-          const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+          const ux = (isRight ? edgeX + tickLen + 2.5 : edgeX - tickLen - 2.5) + (mk.unitOffsetX || 0);
+          const uy = gelY + panelsForMk[0].ry - 3 + (mk.unitOffsetY || 0);
           ctx.textAlign = isRight ? 'left' : 'right';
           ctx.textBaseline = 'bottom';
           ctx.fillText(unitText, ux, uy);
@@ -6709,10 +7056,10 @@ const GelRenderer = (() => {
             const uw = ctx.measureText(unitText).width;
             layout.markerUnitHitBoxes.push({
               marker: mk,
-              x: isRight ? (ux - 4) : (ux - uw - 4),
-              y: uy - fs - 3,
-              w: uw + 8,
-              h: fs + 6
+              x: isRight ? (ux - 2) : (ux - uw - 2),
+              y: uy - fs - 1.5,
+              w: uw + 4,
+              h: fs + 3
             });
           }
         }
@@ -6726,11 +7073,11 @@ const GelRenderer = (() => {
             const by = gelY + mp.ry + b.y * mp.rh;
             const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
             ctx.beginPath(); ctx.moveTo(edgeX, by); ctx.lineTo(tx, by); ctx.stroke();
-            ctx.fillText(b.label || String(b.value), isRight ? tx + 5 : tx - 5, by);
+            ctx.fillText(b.label || String(b.value), isRight ? tx + 2.5 : tx - 2.5, by);
             if (!isExport && (opts.tool === 'marker' || opts.tool === 'select')) {
               ctx.save();
               ctx.fillStyle = 'rgba(20, 184, 166, 0.25)';
-              ctx.beginPath(); ctx.arc(tx, by, 4, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(tx, by, 3.2 * invZ, 0, Math.PI * 2); ctx.fill();
               ctx.restore();
             }
           }
@@ -6762,14 +7109,14 @@ const GelRenderer = (() => {
         : markerPanels[0];
       const gy = gelY + guidePanel.ry + opts.activeDragGuideY * guidePanel.rh;
       ctx.save();
-      ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 1.25; ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.moveTo(gelX - 18, gy); ctx.lineTo(gelX + gelW + 18, gy); ctx.stroke();
+      ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 1.2 * invZ; ctx.setLineDash([5 * invZ, 3 * invZ]);
+      ctx.beginPath(); ctx.moveTo(gelX - 10, gy); ctx.lineTo(gelX + gelW + 10, gy); ctx.stroke();
       ctx.restore();
     }
 
     // 8. Free Annotations
     for (const an of state.annotations) {
-      drawAnnotation(ctx, an, layout, fontFam, !isExport && an.id === opts.selectedAnnoId);
+      drawAnnotation(ctx, an, layout, fontFam, !isExport && an.id === opts.selectedAnnoId, invZ);
     }
 
     // 8.5 Hover Highlight for Draggable Labels (editor only)
@@ -6793,16 +7140,16 @@ const GelRenderer = (() => {
         const mx = gelX + p0.rx + m.x * p0.rw;
         const my = gelY + p0.ry + m.y * p0.rh;
         ctx.save();
-        ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(mx - 7, my); ctx.lineTo(mx + 7, my); ctx.moveTo(mx, my - 7); ctx.lineTo(mx, my + 7); ctx.stroke();
+        ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 1.5 * invZ;
+        ctx.beginPath(); ctx.moveTo(mx - 6 * invZ, my); ctx.lineTo(mx + 6 * invZ, my); ctx.moveTo(mx, my - 6 * invZ); ctx.lineTo(mx, my + 6 * invZ); ctx.stroke();
         const tag = GelAnalysis.formatSize(m.size, m.unit);
-        ctx.font = `bold 11px ${fontFam}`;
-        const tw = ctx.measureText(tag).width + 8;
+        ctx.font = `bold ${10.5 * invZ}px ${fontFam}`;
+        const tw = ctx.measureText(tag).width + 8 * invZ;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(mx + 6, my - 18, tw, 16);
+        ctx.fillRect(mx + 5 * invZ, my - 16 * invZ, tw, 15 * invZ);
         ctx.fillStyle = '#2dd4bf';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(tag, mx + 10, my - 10);
+        ctx.fillText(tag, mx + 9 * invZ, my - 8.5 * invZ);
         ctx.restore();
       }
       const groupById = {};
@@ -6819,8 +7166,8 @@ const GelRenderer = (() => {
         if (isSel && !roi.isBg && roi._bgRects && roi._bgRects.length) {
           ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
           ctx.strokeStyle = 'rgba(6, 182, 212, 0.75)';
-          ctx.lineWidth = 1;
-          ctx.setLineDash([2, 2]);
+          ctx.lineWidth = 1 * invZ;
+          ctx.setLineDash([2 * invZ, 2 * invZ]);
           for (const bgr of roi._bgRects) {
             const bx = gelX + p0.rx + bgr.x * p0.rw, by = gelY + p0.ry + bgr.y * p0.rh;
             const bwR = bgr.w * p0.rw, bhR = bgr.h * p0.rh;
@@ -6830,8 +7177,8 @@ const GelRenderer = (() => {
         }
 
         ctx.strokeStyle = isSel ? '#3b82f6' : baseCol;
-        ctx.lineWidth = isSel ? 2.2 : 1.6;
-        ctx.setLineDash(roi.isBg ? [5, 3] : [4, 2]);
+        ctx.lineWidth = (isSel ? 2.0 : 1.5) * invZ;
+        ctx.setLineDash(roi.isBg ? [5 * invZ, 3 * invZ] : [4 * invZ, 2 * invZ]);
         ctx.strokeRect(rx, ry, rw, rh);
         ctx.setLineDash([]);
         ctx.fillStyle = roi.isBg ? 'rgba(6,182,212,0.12)' : (isSel ? 'rgba(59,130,246,0.10)' : 'rgba(245,158,11,0.06)');
@@ -6847,41 +7194,36 @@ const GelRenderer = (() => {
             const isSelBand = opts.selectedBandId && b.id === opts.selectedBandId;
             const col = b.color || '#14b8a6';
 
-            // Subtle band region highlight
             ctx.fillStyle = isSelBand ? 'rgba(59,130,246,0.22)' : 'rgba(20,184,166,0.10)';
-            ctx.fillRect(rx + 1, by0, Math.max(1, rw - 2), Math.max(1, by1 - by0));
+            ctx.fillRect(rx + invZ, by0, Math.max(invZ, rw - 2 * invZ), Math.max(invZ, by1 - by0));
 
-            // Top & bottom band boundary lines
             ctx.strokeStyle = col;
-            ctx.lineWidth = isSelBand ? 2 : 1.3;
+            ctx.lineWidth = (isSelBand ? 2 : 1.3) * invZ;
             ctx.beginPath();
             ctx.moveTo(rx, by0); ctx.lineTo(rx + rw, by0);
             ctx.moveTo(rx, by1); ctx.lineTo(rx + rw, by1);
             ctx.stroke();
 
-            // Center peak tick
             ctx.save();
             ctx.strokeStyle = col;
             ctx.globalAlpha = 0.65;
-            ctx.setLineDash([2, 2]);
-            ctx.lineWidth = 1;
+            ctx.setLineDash([2 * invZ, 2 * invZ]);
+            ctx.lineWidth = 1 * invZ;
             ctx.beginPath();
-            ctx.moveTo(rx + 2, bPeakY); ctx.lineTo(rx + rw - 2, bPeakY);
+            ctx.moveTo(rx + 2 * invZ, bPeakY); ctx.lineTo(rx + rw - 2 * invZ, bPeakY);
             ctx.stroke();
             ctx.restore();
 
-            // Band # badge on right edge of ROI (shows ★ if set as reference band!)
             const tag = `#${b.index}${b.isRef ? '★' : ''}`;
-            ctx.font = 'bold 9.5px monospace';
-            const btw = ctx.measureText(tag).width + 6;
-            const bty = Math.max(ry + 7, Math.min(ry + rh - 7, bPeakY));
+            ctx.font = `bold ${9.5 * invZ}px monospace`;
+            const btw = ctx.measureText(tag).width + 6 * invZ;
+            const bty = Math.max(ry + 6 * invZ, Math.min(ry + rh - 6 * invZ, bPeakY));
             ctx.fillStyle = col;
-            ctx.fillRect(rx + rw + 2, bty - 6.5, btw, 13);
+            ctx.fillRect(rx + rw + 2 * invZ, bty - 6 * invZ, btw, 12 * invZ);
             ctx.fillStyle = '#0f172a';
             ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-            ctx.fillText(tag, rx + rw + 5, bty);
+            ctx.fillText(tag, rx + rw + 5 * invZ, bty);
 
-            // Draggable horizontal handles for selected ROI's sub-bands
             if (isSel) {
               layout.subBandHandleHitBoxes.push({ roi, bandIdx: bi, edge: 'top', x: rx, y: by0, w: rw });
               layout.subBandHandleHitBoxes.push({ roi, bandIdx: bi, edge: 'bottom', x: rx, y: by1, w: rw });
@@ -6896,10 +7238,11 @@ const GelRenderer = (() => {
             [rx, ry + rh / 2], [rx + rw, ry + rh / 2],
             [rx, ry + rh], [rx + rw / 2, ry + rh], [rx + rw, ry + rh]
           ];
-          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+          const hs = 3.2 * invZ;
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.4 * invZ;
           for (const [hx, hy] of pts) {
-            ctx.fillRect(hx - 3.5, hy - 3.5, 7, 7);
-            ctx.strokeRect(hx - 3.5, hy - 3.5, 7, 7);
+            ctx.fillRect(hx - hs, hy - hs, hs * 2, hs * 2);
+            ctx.strokeRect(hx - hs, hy - hs, hs * 2, hs * 2);
           }
         }
 
@@ -6915,12 +7258,12 @@ const GelRenderer = (() => {
           const grpTag = (state.analysis.groups && state.analysis.groups.length > 1 && grp) ? `${grp.name.slice(0, 6)}·` : '';
           lbl = `${grpTag}${roi.label || ('#' + (idx + 1))} (${valDisp})`;
         }
-        ctx.font = 'bold 10px monospace';
-        const tw = ctx.measureText(lbl).width + 8;
+        ctx.font = `bold ${10 * invZ}px monospace`;
+        const tw = ctx.measureText(lbl).width + 8 * invZ;
         ctx.fillStyle = isSel ? '#2563eb' : baseCol;
-        ctx.fillRect(rx, ry - 15, tw, 15);
+        ctx.fillRect(rx, ry - 14 * invZ, tw, 14 * invZ);
         ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(lbl, rx + 4, ry - 7.5);
+        ctx.fillText(lbl, rx + 4 * invZ, ry - 7 * invZ);
         ctx.restore();
       });
     }
@@ -6928,29 +7271,29 @@ const GelRenderer = (() => {
     return layout;
   }
 
-  function drawAnnotation(ctx, an, layout, fontFam, isSelected) {
+  function drawAnnotation(ctx, an, layout, fontFam, isSelected, invZ = 1) {
     const { gelX, gelY, gelW, gelH } = layout;
     const x1 = gelX + an.x * gelW, y1 = gelY + an.y * gelH;
     const x2 = gelX + (an.x2 ?? an.x) * gelW, y2 = gelY + (an.y2 ?? an.y) * gelH;
     const col = an.color || '#ef4444';
-    const sw = an.strokeWidth || 2;
+    const sw = an.strokeWidth || 1;
 
     ctx.save();
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = sw;
-    if (an.dashed) ctx.setLineDash([6, 4]);
+    if (an.dashed) ctx.setLineDash([3, 2]);
 
     if (an.type === 'arrow') {
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       ctx.setLineDash([]);
       const ang = Math.atan2(y2 - y1, x2 - x1);
-      const head = 8 + sw * 2;
+      const head = 3.5 + sw * 1.6;
       ctx.beginPath();
       ctx.moveTo(x2, y2);
       ctx.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
       ctx.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
       ctx.closePath(); ctx.fill();
     } else if (an.type === 'triangle') {
-      const sz = 7 + sw * 2.2;
+      const sz = 3.2 + sw * 1.4;
       const dir = an.dir || 'right';
       ctx.beginPath();
       if (dir === 'right') { ctx.moveTo(x1 + sz, y1); ctx.lineTo(x1 - sz * 0.7, y1 - sz * 0.7); ctx.lineTo(x1 - sz * 0.7, y1 + sz * 0.7); }
@@ -6962,53 +7305,54 @@ const GelRenderer = (() => {
       const pg = resolvePointerGeom(an, gelX, gelY, gelW, gelH);
       ctx.beginPath(); ctx.moveTo(pg.tailX, pg.tailY); ctx.lineTo(pg.tipX, pg.tipY); ctx.stroke();
       const ang = Math.atan2(pg.tipY - pg.tailY, pg.tipX - pg.tailX);
-      const hs = 6 + sw * 1.4;
+      const hs = 3.0 + sw * 1.2;
       ctx.setLineDash([]);
       ctx.beginPath();
       ctx.moveTo(pg.tipX, pg.tipY);
       ctx.lineTo(pg.tipX - hs * Math.cos(ang - 0.48), pg.tipY - hs * Math.sin(ang - 0.48));
       ctx.lineTo(pg.tipX - hs * Math.cos(ang + 0.48), pg.tipY - hs * Math.sin(ang + 0.48));
       ctx.closePath(); ctx.fill();
-      const fs = an.fontSize || 13;
+      const fs = an.fontSize || 7;
       ctx.font = `${an.bold ? 'bold ' : ''}${fs}px ${fontFam}`;
       ctx.textAlign = pg.onRight ? 'left' : 'right'; ctx.textBaseline = 'middle';
-      ctx.fillText(an.text || 'Target', pg.tailX + (pg.onRight ? 6 : -6), pg.tailY);
+      ctx.fillText(an.text || 'Target', pg.tailX + (pg.onRight ? 3 : -3), pg.tailY);
     } else if (an.type === 'rect') {
       ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
     } else if (an.type === 'text') {
-      const fs = an.fontSize || 15;
+      const fs = an.fontSize || 7.5;
       ctx.font = `${an.bold ? 'bold ' : ''}${fs}px ${fontFam}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(an.text || 'Label', x1, y1);
     }
 
     if (isSelected) {
-      ctx.setLineDash([3, 3]); ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([3 * invZ, 3 * invZ]); ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 1.4 * invZ;
+      const rDot = 4 * invZ;
       if (an.type === 'pointer') {
         const pg = resolvePointerGeom(an, gelX, gelY, gelW, gelH);
-        const fs = an.fontSize || 13;
+        const fs = an.fontSize || 7;
         const tw = measureTextW(an.text || 'Target', `${an.bold ? 'bold ' : ''}${fs}px ${fontFam}`);
-        const tx0 = pg.onRight ? pg.tailX + 6 : pg.tailX - 6 - tw;
-        const tx1 = pg.onRight ? pg.tailX + 6 + tw : pg.tailX - 6;
-        const bx0 = Math.min(pg.tipX, pg.tailX, tx0) - 6;
-        const bx1 = Math.max(pg.tipX, pg.tailX, tx1) + 6;
-        const by0 = Math.min(pg.tipY, pg.tailY) - fs * 0.7 - 4;
-        const by1 = Math.max(pg.tipY, pg.tailY) + fs * 0.7 + 4;
+        const tx0 = pg.onRight ? pg.tailX + 3 : pg.tailX - 3 - tw;
+        const tx1 = pg.onRight ? pg.tailX + 3 + tw : pg.tailX - 3;
+        const bx0 = Math.min(pg.tipX, pg.tailX, tx0) - 3 * invZ;
+        const bx1 = Math.max(pg.tipX, pg.tailX, tx1) + 3 * invZ;
+        const by0 = Math.min(pg.tipY, pg.tailY) - fs * 0.7 - 2 * invZ;
+        const by1 = Math.max(pg.tipY, pg.tailY) + fs * 0.7 + 2 * invZ;
         ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
         ctx.setLineDash([]); ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(pg.tipX, pg.tipY, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(pg.tailX, pg.tailY, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pg.tipX, pg.tipY, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pg.tailX, pg.tailY, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (an.type === 'arrow' || an.type === 'rect') {
-        ctx.strokeRect(Math.min(x1, x2) - 6, Math.min(y1, y2) - 10, Math.max(24, Math.abs(x2 - x1) + 12), Math.max(20, Math.abs(y2 - y1) + 20));
+        ctx.strokeRect(Math.min(x1, x2) - 4 * invZ, Math.min(y1, y2) - 4 * invZ, Math.max(12 * invZ, Math.abs(x2 - x1) + 8 * invZ), Math.max(12 * invZ, Math.abs(y2 - y1) + 8 * invZ));
         ctx.setLineDash([]); ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(x1, y1, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x2, y2, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x1, y1, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x2, y2, rDot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (an.type === 'text') {
-        const fs = an.fontSize || 15;
+        const fs = an.fontSize || 7.5;
         const tw = measureTextW(an.text || 'Label', `${an.bold ? 'bold ' : ''}${fs}px ${fontFam}`);
-        ctx.strokeRect(x1 - tw / 2 - 6, y1 - fs * 0.65 - 4, tw + 12, fs * 1.3 + 8);
+        ctx.strokeRect(x1 - tw / 2 - 3 * invZ, y1 - fs * 0.65 - 2 * invZ, tw + 6 * invZ, fs * 1.3 + 4 * invZ);
       } else {
-        ctx.strokeRect(x1 - 20, y1 - 14, 40, 28);
+        ctx.strokeRect(x1 - 10 * invZ, y1 - 10 * invZ, 20 * invZ, 20 * invZ);
       }
     }
     ctx.restore();
@@ -7188,13 +7532,13 @@ const VectorPdfWriter = (() => {
 
     const emitLanesPdf = (isBottom) => {
       if (!state.lanes.enabled) return;
-      const fs = state.lanes.fontSize || 14;
+      const fs = state.lanes.fontSize || 7;
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
       const laneOffY = state.lanes.offsetY || 0;
       const perOff = state.lanes.labelOffsets || {};
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = (isBottom ? (gelY + gelH + 10) : topCursorY) + laneOffY;
-      let maxH = fs + 6;
+      const baseY = (isBottom ? (gelY + gelH + 4.5) : topCursorY) + laneOffY;
+      let maxH = fs + 3;
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
           const lbl = state.lanes.labels[i] ?? '';
@@ -7212,30 +7556,30 @@ const VectorPdfWriter = (() => {
           }
         }
       }
-      if (!isBottom) topCursorY -= (maxH + 6);
+      if (!isBottom) topCursorY -= (maxH + 3);
     };
 
     const emitMatrixPdf = () => {
       if (!hasMatrix) return;
-      const mfs = state.matrix.fontSize || 13;
-      const rh = state.matrix.rowHeight || 22;
+      const mfs = state.matrix.fontSize || 7;
+      const rh = state.matrix.rowHeight || 10;
       const mxOffY = state.matrix.offsetY || 0;
       const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const rows = state.matrix.rows;
       const titleAlign = state.matrix.titleAlign || 'right';
-      const maxTitleW = Math.max(24, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
-      const titleAnchorRight = gelX - 12 + mxTitleOffX;
+      const maxTitleW = Math.max(12, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
+      const titleAnchorRight = gelX - 6 + mxTitleOffX;
       const titleLeftX = titleAnchorRight - maxTitleW;
 
       if (state.matrix.showDivider) {
-        ops.push(`q ${hexToPdfRgb(defaultTextColor)} RG 0.9 w ${px(titleLeftX)} ${py(topCursorY + 1 + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + 1 + mxOffY)} l S Q`);
-        topCursorY -= 4;
+        ops.push(`q ${hexToPdfRgb(defaultTextColor)} RG 0.6 w ${px(titleLeftX)} ${py(topCursorY + 0.5 + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + 0.5 + mxOffY)} l S Q`);
+        topCursorY -= 2.5;
       }
       for (let ri = rows.length - 1; ri >= 0; ri--) {
         const row = rows[ri];
         const ry = topCursorY - rh / 2 + mxOffY;
         if (state.matrix.showRowLines && ri < rows.length - 1) {
-          ops.push(`q 0.72 0.72 0.72 RG 0.6 w ${px(titleLeftX)} ${py(topCursorY + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + mxOffY)} l S Q`);
+          ops.push(`q 0.72 0.72 0.72 RG 0.4 w ${px(titleLeftX)} ${py(topCursorY + mxOffY)} m ${px(gelX + gelW)} ${py(topCursorY + mxOffY)} l S Q`);
         }
         const tx = titleAlign === 'left' ? titleLeftX : titleAnchorRight;
         pushText(row.title || '', tx, ry, mfs, true, defaultTextColor, titleAlign, 'middle', 0);
@@ -7245,26 +7589,26 @@ const VectorPdfWriter = (() => {
             const wg = GelRenderer.computeWedgeGeom(row, tp, laneXs, gelX, ry, rh);
             if (!wg) continue;
             const pathCmd = `${px(wg.pts[0][0])} ${py(wg.pts[0][1])} m ${px(wg.pts[1][0])} ${py(wg.pts[1][1])} l ${px(wg.pts[2][0])} ${py(wg.pts[2][1])} l h`;
-            if (wg.outline) ops.push(`q ${rgb} RG 1.5 w ${pathCmd} S Q`);
+            if (wg.outline) ops.push(`q ${rgb} RG 0.75 w ${pathCmd} S Q`);
             else ops.push(`q ${rgb} rg ${pathCmd} f Q`);
           }
         } else {
           for (const tp of topPanels) {
             const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-            const maxTextW = Math.max(24, laneStep * 0.92);
+            const maxTextW = Math.max(10, laneStep * 0.92);
             for (let i = 0; i < state.lanes.count; i++) {
               const disp = formatMatrixCell(row.values ? row.values[i] : '');
               if (!disp) continue;
               const lx = gelX + tp.rx + laneXs[i] * tp.rw;
               const isSym = disp === '+' || disp === '−';
-              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 0.5 : mfs, isSym, maxTextW, fontFam);
               pushText(disp, lx, ry, effFs, isSym, defaultTextColor, 'center', 'middle', 0);
             }
           }
         }
         topCursorY -= rh;
       }
-      topCursorY -= 5;
+      topCursorY -= 2.5;
     };
 
     // 3 & 4. Lane Labels & Condition Matrix
@@ -7276,7 +7620,7 @@ const VectorPdfWriter = (() => {
     if (state.brackets.length) {
       for (const tp of topPanels) {
         const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
-        const padHalf = Math.min(laneStep * 0.34, 24);
+        const padHalf = Math.min(laneStep * 0.34, 11);
         for (const br of state.brackets) {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
@@ -7284,14 +7628,14 @@ const VectorPdfWriter = (() => {
           const byOff = br.offsetY || 0;
           const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
           const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
-          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
+          const by = topCursorY - (br.rowLevel || 0) * 13 + byOff;
           const col = br.color || defaultTextColor;
           if (br.style === 'underline') {
-            ops.push(`q ${hexToPdfRgb(col)} RG 1.8 w ${px(x0)} ${py(by)} m ${px(x1)} ${py(by)} l S Q`);
-            pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, false, col, 'center', 'bottom', 0);
+            ops.push(`q ${hexToPdfRgb(col)} RG 0.85 w ${px(x0)} ${py(by)} m ${px(x1)} ${py(by)} l S Q`);
+            pushText(br.label || '', (x0 + x1) / 2, by - 2, br.fontSize || 7, false, col, 'center', 'bottom', 0);
           } else {
-            ops.push(`q ${hexToPdfRgb(col)} RG 1.6 w ${px(x0)} ${py(by + 5)} m ${px(x0)} ${py(by)} l ${px(x1)} ${py(by)} l ${px(x1)} ${py(by + 5)} l S Q`);
-            pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, true, col, 'center', 'bottom', 0);
+            ops.push(`q ${hexToPdfRgb(col)} RG 0.75 w ${px(x0)} ${py(by + 2.5)} m ${px(x0)} ${py(by)} l ${px(x1)} ${py(by)} l ${px(x1)} ${py(by + 2.5)} l S Q`);
+            pushText(br.label || '', (x0 + x1) / 2, by - 2, br.fontSize || 7, true, col, 'center', 'bottom', 0);
           }
         }
       }
@@ -7302,16 +7646,16 @@ const VectorPdfWriter = (() => {
       const isRight = mk.side === 'right';
       const sign = isRight ? 1 : -1;
       const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
-      const tickLen = mk.tickLength || 7;
-      const fs = mk.fontSize || 13;
+      const tickLen = mk.tickLength || 3;
+      const fs = mk.fontSize || 7;
       const col = mk.color || defaultTextColor;
       const align = isRight ? 'left' : 'right';
       const isBold = block.mode !== 'wbStack';
 
       if (allowUnit && mk.showUnitHeader && mk.unit) {
         const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
-        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+        const ux = (isRight ? edgeX + tickLen + 2.5 : edgeX - tickLen - 2.5) + (mk.unitOffsetX || 0);
+        const uy = gelY + panelsForMk[0].ry - 3 + (mk.unitOffsetY || 0);
         pushText(unitText, ux, uy, fs, isBold, col, align, 'bottom', 0);
       }
       for (const mp of panelsForMk) {
@@ -7319,8 +7663,8 @@ const VectorPdfWriter = (() => {
           if (b.y < -0.005 || b.y > 1.005) continue;
           const by = gelY + mp.ry + b.y * mp.rh;
           const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
-          const lx = isRight ? tx + 5 : tx - 5;
-          ops.push(`q ${hexToPdfRgb(col)} RG 1.5 w ${px(edgeX)} ${py(by)} m ${px(tx)} ${py(by)} l S Q`);
+          const lx = isRight ? tx + 2.5 : tx - 2.5;
+          ops.push(`q ${hexToPdfRgb(col)} RG 0.75 w ${px(edgeX)} ${py(by)} m ${px(tx)} ${py(by)} l S Q`);
           pushText(b.label || String(b.value), lx, by, fs, isBold, col, align, 'middle', 0);
         }
       }
@@ -7348,18 +7692,18 @@ const VectorPdfWriter = (() => {
       const x2 = gelX + (an.x2 ?? an.x) * gelW, y2 = gelY + (an.y2 ?? an.y) * gelH;
       const col = an.color || '#ef4444';
       const rgb = hexToPdfRgb(col);
-      const sw = an.strokeWidth || 2;
-      const dashCmd = an.dashed ? '[6 4] 0 d ' : '';
+      const sw = an.strokeWidth || 1;
+      const dashCmd = an.dashed ? '[3 2] 0 d ' : '';
 
       if (an.type === 'arrow') {
         const ang = Math.atan2(y2 - y1, x2 - x1);
-        const head = 8 + sw * 2;
+        const head = 3.5 + sw * 1.6;
         const p1x = x2 - head * Math.cos(ang - 0.45), p1y = y2 - head * Math.sin(ang - 0.45);
         const p2x = x2 - head * Math.cos(ang + 0.45), p2y = y2 - head * Math.sin(ang + 0.45);
         ops.push(`q ${rgb} RG ${sw} w ${dashCmd}${px(x1)} ${py(y1)} m ${px(x2)} ${py(y2)} l S Q`);
         ops.push(`q ${rgb} rg ${px(x2)} ${py(y2)} m ${px(p1x)} ${py(p1y)} l ${px(p2x)} ${py(p2y)} l f Q`);
       } else if (an.type === 'triangle') {
-        const sz = 7 + sw * 2.2;
+        const sz = 3.2 + sw * 1.4;
         const dir = an.dir || 'right';
         let pts;
         if (dir === 'right') pts = [[x1 + sz, y1], [x1 - sz * 0.7, y1 - sz * 0.7], [x1 - sz * 0.7, y1 + sz * 0.7]];
@@ -7370,18 +7714,18 @@ const VectorPdfWriter = (() => {
       } else if (an.type === 'pointer') {
         const pg = GelRenderer.resolvePointerGeom(an, gelX, gelY, gelW, gelH);
         const ang = Math.atan2(pg.tipY - pg.tailY, pg.tipX - pg.tailX);
-        const hs = 6 + sw * 1.4;
+        const hs = 3.0 + sw * 1.2;
         const p1x = pg.tipX - hs * Math.cos(ang - 0.48), p1y = pg.tipY - hs * Math.sin(ang - 0.48);
         const p2x = pg.tipX - hs * Math.cos(ang + 0.48), p2y = pg.tipY - hs * Math.sin(ang + 0.48);
         ops.push(`q ${rgb} RG ${sw} w ${dashCmd}${px(pg.tailX)} ${py(pg.tailY)} m ${px(pg.tipX)} ${py(pg.tipY)} l S Q`);
         ops.push(`q ${rgb} rg ${px(pg.tipX)} ${py(pg.tipY)} m ${px(p1x)} ${py(p1y)} l ${px(p2x)} ${py(p2y)} l f Q`);
-        pushText(an.text || 'Target', pg.tailX + (pg.onRight ? 6 : -6), pg.tailY, an.fontSize || 13, !!an.bold, col, pg.onRight ? 'left' : 'right', 'middle', 0);
+        pushText(an.text || 'Target', pg.tailX + (pg.onRight ? 3 : -3), pg.tailY, an.fontSize || 7, !!an.bold, col, pg.onRight ? 'left' : 'right', 'middle', 0);
       } else if (an.type === 'rect') {
         const rx = Math.min(x1, x2), ry = Math.min(y1, y2);
         const rw = Math.abs(x2 - x1), rh = Math.abs(y2 - y1);
         ops.push(`q ${rgb} RG ${sw} w ${dashCmd}${px(rx)} ${(totalH - (ry + rh)).toFixed(2)} ${px(rw)} ${px(rh)} re S Q`);
       } else if (an.type === 'text') {
-        pushText(an.text || 'Label', x1, y1, an.fontSize || 15, !!an.bold, col, 'center', 'middle', 0);
+        pushText(an.text || 'Label', x1, y1, an.fontSize || 7.5, !!an.bold, col, 'center', 'middle', 0);
       }
     }
 
@@ -7501,12 +7845,13 @@ const GelExporter = (() => {
     return `${first}, Microsoft YaHei, PingFang SC, sans-serif`;
   }
 
-  function renderToCanvas(state, scale = 2) {
+  function renderToCanvas(state, dpi = 300) {
     const { croppedCanvas } = ImagePipeline.getCanvases();
     const layout = GelRenderer.computeLayout(croppedCanvas, state, false);
+    const scale = Math.max(1, dpi / 72);
     const out = document.createElement('canvas');
-    out.width = Math.round(layout.totalW * scale);
-    out.height = Math.round(layout.totalH * scale);
+    out.width = Math.max(1, Math.round(layout.totalW * scale));
+    out.height = Math.max(1, Math.round(layout.totalH * scale));
     const ctx = out.getContext('2d');
     ctx.scale(scale, scale);
     ctx.imageSmoothingEnabled = true;
@@ -7531,19 +7876,24 @@ const GelExporter = (() => {
     return (src?.fileName || 'gel_figure').replace(/\.[^.]+$/, '');
   }
 
-  function exportBitmap(state, format = 'png', scale = 2, quality = 0.95) {
-    const out = renderToCanvas(state, scale);
+  function exportBitmap(state, format = 'png', dpi = 300, quality = 0.95) {
+    const out = renderToCanvas(state, dpi);
+    if (format === 'tiff') {
+      const blob = TiffDecoder.encodeRgbTiff(out, dpi);
+      downloadBlob(blob, `${getBaseName()}_geltool_${dpi}dpi.tif`);
+      return;
+    }
     const mimeMap = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
     const extMap = { png: 'png', jpeg: 'jpg', webp: 'webp' };
     const mime = mimeMap[format] || 'image/png';
     const ext = extMap[format] || 'png';
     out.toBlob((blob) => {
-      if (blob) downloadBlob(blob, `${getBaseName()}_geltool_${scale}x.${ext}`);
+      if (blob) downloadBlob(blob, `${getBaseName()}_geltool_${dpi}dpi.${ext}`);
     }, mime, quality);
   }
 
-  async function copyPngToClipboard(state, scale = 2) {
-    const out = renderToCanvas(state, scale);
+  async function copyPngToClipboard(state, dpi = 300) {
+    const out = renderToCanvas(state, dpi);
     return new Promise((resolve, reject) => {
       out.toBlob(async (blob) => {
         if (!blob) return reject(new Error('Canvas empty'));
@@ -7573,7 +7923,7 @@ const GelExporter = (() => {
 
     const parts = [];
     parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
-    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">`);
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalW}pt" height="${totalH}pt" viewBox="0 0 ${totalW} ${totalH}">`);
 
     // Layer 1: Background
     if (state.layout.bgColor !== 'transparent') {
@@ -7640,22 +7990,22 @@ const GelExporter = (() => {
 
     const emitLanesSvg = (isBottom) => {
       if (!state.lanes.enabled) return;
-      const fs = state.lanes.fontSize || 14;
+      const fs = state.lanes.fontSize || 7;
       const fw = state.lanes.bold ? 'bold' : 'normal';
       const ang = isBottom ? 0 : (state.lanes.angle || 0);
       const laneOffY = state.lanes.offsetY || 0;
       const perOff = state.lanes.labelOffsets || {};
       const targetPanels = isBottom ? (block.mode === 'horizontal' ? block.rects : [block.rects[block.rects.length - 1]]) : topPanels;
-      const baseY = (isBottom ? (gelY + gelH + 10 + fs * 0.85) : topCursorY) + laneOffY;
-      let maxH = fs + 6;
+      const baseY = (isBottom ? (gelY + gelH + 4.5 + fs * 0.85) : topCursorY) + laneOffY;
+      let maxH = fs + 3;
       parts.push(`  <g id="Lane_Labels" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}" fill="${escXml(defaultTextColor)}">`);
       for (const tp of targetPanels) {
         for (let i = 0; i < state.lanes.count; i++) {
           const lbl = state.lanes.labels[i] ?? '';
           if (!lbl) continue;
           const po = perOff[i] || { dx: 0, dy: 0 };
-          const lx = (gelX + tp.rx + laneXs[i] * tp.rw + (po.dx || 0)).toFixed(1);
-          const ly = (baseY + (po.dy || 0)).toFixed(1);
+          const lx = (gelX + tp.rx + laneXs[i] * tp.rw + (po.dx || 0)).toFixed(2);
+          const ly = (baseY + (po.dy || 0)).toFixed(2);
           if (ang === 0) {
             parts.push(`    <text x="${lx}" y="${ly}" text-anchor="middle">${escXml(lbl)}</text>`);
           } else {
@@ -7667,42 +8017,42 @@ const GelExporter = (() => {
         }
       }
       parts.push(`  </g>`);
-      if (!isBottom) topCursorY -= (maxH + 6);
+      if (!isBottom) topCursorY -= (maxH + 3);
     };
 
     const emitMatrixSvg = () => {
       if (!hasMatrix) return;
-      const mfs = state.matrix.fontSize || 13;
-      const rh = state.matrix.rowHeight || 22;
+      const mfs = state.matrix.fontSize || 7;
+      const rh = state.matrix.rowHeight || 10;
       const mxOffY = state.matrix.offsetY || 0;
       const mxTitleOffX = state.matrix.titleOffsetX || 0;
       const rows = state.matrix.rows;
       const titleAlign = state.matrix.titleAlign || 'right';
-      const maxTitleW = Math.max(24, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
-      const titleAnchorRight = gelX - 12 + mxTitleOffX;
+      const maxTitleW = Math.max(12, ...rows.map(r => GelRenderer.measureTextW(r.title || '', `bold ${mfs}px ${fontFam}`)));
+      const titleAnchorRight = gelX - 6 + mxTitleOffX;
       const titleLeftX = titleAnchorRight - maxTitleW;
 
       parts.push(`  <g id="Condition_Matrix" font-family="${svgFont}" font-size="${mfs}" fill="${escXml(defaultTextColor)}">`);
       if (state.matrix.showDivider) {
-        parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + 1 + mxOffY).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + 1 + mxOffY).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="1"/>`);
-        topCursorY -= 4;
+        parts.push(`    <line x1="${titleLeftX.toFixed(2)}" y1="${(topCursorY + 0.5 + mxOffY).toFixed(2)}" x2="${(gelX + gelW).toFixed(2)}" y2="${(topCursorY + 0.5 + mxOffY).toFixed(2)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.45" stroke-width="0.6"/>`);
+        topCursorY -= 2.5;
       }
       for (let ri = rows.length - 1; ri >= 0; ri--) {
         const row = rows[ri];
-        const ry = (topCursorY - rh / 2 + mxOffY).toFixed(1);
+        const ry = (topCursorY - rh / 2 + mxOffY).toFixed(2);
         if (state.matrix.showRowLines && ri < rows.length - 1) {
-          parts.push(`    <line x1="${titleLeftX.toFixed(1)}" y1="${(topCursorY + mxOffY).toFixed(1)}" x2="${gelX + gelW}" y2="${(topCursorY + mxOffY).toFixed(1)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.8"/>`);
+          parts.push(`    <line x1="${titleLeftX.toFixed(2)}" y1="${(topCursorY + mxOffY).toFixed(2)}" x2="${(gelX + gelW).toFixed(2)}" y2="${(topCursorY + mxOffY).toFixed(2)}" stroke="${escXml(defaultTextColor)}" stroke-opacity="0.16" stroke-width="0.4"/>`);
         }
-        const tx = titleAlign === 'left' ? titleLeftX.toFixed(1) : titleAnchorRight.toFixed(1);
+        const tx = titleAlign === 'left' ? titleLeftX.toFixed(2) : titleAnchorRight.toFixed(2);
         const anchor = titleAlign === 'left' ? 'start' : 'end';
         parts.push(`    <text x="${tx}" y="${ry}" dy="0.35em" text-anchor="${anchor}" font-weight="bold">${escXml(row.title || '')}</text>`);
         if (row.type === 'wedge') {
           for (const tp of topPanels) {
             const wg = GelRenderer.computeWedgeGeom(row, tp, laneXs, gelX, topCursorY - rh / 2 + mxOffY, rh);
             if (!wg) continue;
-            const ptsStr = wg.pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+            const ptsStr = wg.pts.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
             if (wg.outline) {
-              parts.push(`    <polygon points="${ptsStr}" fill="none" stroke="${escXml(defaultTextColor)}" stroke-width="1.5"/>`);
+              parts.push(`    <polygon points="${ptsStr}" fill="none" stroke="${escXml(defaultTextColor)}" stroke-width="0.75"/>`);
             } else {
               parts.push(`    <polygon points="${ptsStr}" fill="${escXml(defaultTextColor)}"/>`);
             }
@@ -7710,13 +8060,13 @@ const GelExporter = (() => {
         } else {
           for (const tp of topPanels) {
             const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-            const maxTextW = Math.max(24, laneStep * 0.92);
+            const maxTextW = Math.max(10, laneStep * 0.92);
             for (let i = 0; i < state.lanes.count; i++) {
               const disp = formatMatrixCell(row.values ? row.values[i] : '');
               if (!disp) continue;
-              const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
+              const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(2);
               const isSym = disp === '+' || disp === '−';
-              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 0.5 : mfs, isSym, maxTextW, fontFam);
               parts.push(`    <text x="${lx}" y="${ry}" dy="0.35em" text-anchor="middle"${isSym ? ' font-weight="bold"' : ''} font-size="${effFs}">${escXml(disp)}</text>`);
             }
           }
@@ -7724,7 +8074,7 @@ const GelExporter = (() => {
         topCursorY -= rh;
       }
       parts.push(`  </g>`);
-      topCursorY -= 5;
+      topCursorY -= 2.5;
     };
 
     // Layers 5 & 6: Lane Labels + Condition Matrix
@@ -7737,7 +8087,7 @@ const GelExporter = (() => {
       parts.push(`  <g id="Group_Brackets" font-family="${svgFont}">`);
       for (const tp of topPanels) {
         const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.2;
-        const padHalf = Math.min(laneStep * 0.34, 24);
+        const padHalf = Math.min(laneStep * 0.34, 11);
         for (const br of state.brackets) {
           const i0 = Math.max(0, Math.min(laneXs.length - 1, br.startLane));
           const i1 = Math.max(0, Math.min(laneXs.length - 1, br.endLane));
@@ -7745,15 +8095,15 @@ const GelExporter = (() => {
           const byOff = br.offsetY || 0;
           const x0 = gelX + tp.rx + Math.min(laneXs[i0], laneXs[i1]) * tp.rw - padHalf + bxOff;
           const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
-          const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
+          const by = topCursorY - (br.rowLevel || 0) * 13 + byOff;
           const col = escXml(br.color || defaultTextColor);
-          const fs = br.fontSize || 12;
+          const fs = br.fontSize || 7;
           if (br.style === 'underline') {
-            parts.push(`    <line x1="${x0.toFixed(1)}" y1="${by.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" stroke-width="1.8"/>`);
-            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+            parts.push(`    <line x1="${x0.toFixed(2)}" y1="${by.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${by.toFixed(2)}" stroke="${col}" stroke-width="0.85"/>`);
+            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(2)}" y="${(by - 2).toFixed(2)}" text-anchor="middle" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
           } else {
-            parts.push(`    <path d="M ${x0.toFixed(1)} ${(by + 5).toFixed(1)} L ${x0.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${(by + 5).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.6"/>`);
-            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+            parts.push(`    <path d="M ${x0.toFixed(2)} ${(by + 2.5).toFixed(2)} L ${x0.toFixed(2)} ${by.toFixed(2)} L ${x1.toFixed(2)} ${by.toFixed(2)} L ${x1.toFixed(2)} ${(by + 2.5).toFixed(2)}" fill="none" stroke="${col}" stroke-width="0.75"/>`);
+            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(2)}" y="${(by - 2).toFixed(2)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
           }
         }
       }
@@ -7765,8 +8115,8 @@ const GelExporter = (() => {
       const isRight = mk.side === 'right';
       const sign = isRight ? 1 : -1;
       const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
-      const tickLen = mk.tickLength || 7;
-      const fs = mk.fontSize || 13;
+      const tickLen = mk.tickLength || 3;
+      const fs = mk.fontSize || 7;
       const col = escXml(mk.color || defaultTextColor);
       const anchor = isRight ? 'start' : 'end';
       const fw = block.mode === 'wbStack' ? 'normal' : 'bold';
@@ -7774,18 +8124,18 @@ const GelExporter = (() => {
       parts.push(`  <g id="${layerName}_${escXml(mk.id)}${idSuffix}" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}">`);
       if (allowUnit && mk.showUnitHeader && mk.unit) {
         const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
-        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
-        parts.push(`    <text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" fill="${col}" text-anchor="${anchor}">${escXml(unitText)}</text>`);
+        const ux = (isRight ? edgeX + tickLen + 2.5 : edgeX - tickLen - 2.5) + (mk.unitOffsetX || 0);
+        const uy = gelY + panelsForMk[0].ry - 3 + (mk.unitOffsetY || 0);
+        parts.push(`    <text x="${ux.toFixed(2)}" y="${uy.toFixed(2)}" fill="${col}" text-anchor="${anchor}">${escXml(unitText)}</text>`);
       }
       for (const mp of panelsForMk) {
         for (const b of mk.bands) {
           if (b.y < -0.005 || b.y > 1.005) continue;
-          const by = (gelY + mp.ry + b.y * mp.rh).toFixed(1);
+          const by = (gelY + mp.ry + b.y * mp.rh).toFixed(2);
           const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
-          const lx = isRight ? tx + 5 : tx - 5;
-          parts.push(`    <line x1="${edgeX.toFixed(1)}" y1="${by}" x2="${tx.toFixed(1)}" y2="${by}" stroke="${col}" stroke-width="1.5"/>`);
-          parts.push(`    <text x="${lx.toFixed(1)}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
+          const lx = isRight ? tx + 2.5 : tx - 2.5;
+          parts.push(`    <line x1="${edgeX.toFixed(2)}" y1="${by}" x2="${tx.toFixed(2)}" y2="${by}" stroke="${col}" stroke-width="0.75"/>`);
+          parts.push(`    <text x="${lx.toFixed(2)}" y="${by}" dy="0.35em" fill="${col}" text-anchor="${anchor}">${escXml(b.label || String(b.value))}</text>`);
         }
       }
       parts.push(`  </g>`);
@@ -7814,45 +8164,45 @@ const GelExporter = (() => {
         const x1 = gelX + an.x * gelW, y1 = gelY + an.y * gelH;
         const x2 = gelX + (an.x2 ?? an.x) * gelW, y2 = gelY + (an.y2 ?? an.y) * gelH;
         const col = escXml(an.color || '#ef4444');
-        const sw = an.strokeWidth || 2;
-        const dash = an.dashed ? ' stroke-dasharray="6 4"' : '';
+        const sw = an.strokeWidth || 1;
+        const dash = an.dashed ? ' stroke-dasharray="3 2"' : '';
 
         if (an.type === 'arrow') {
           const ang = Math.atan2(y2 - y1, x2 - x1);
-          const head = 8 + sw * 2;
+          const head = 3.5 + sw * 1.6;
           const p1x = x2 - head * Math.cos(ang - 0.45), p1y = y2 - head * Math.sin(ang - 0.45);
           const p2x = x2 - head * Math.cos(ang + 0.45), p2y = y2 - head * Math.sin(ang + 0.45);
           parts.push(`    <g id="Arrow_${escXml(an.id)}">`);
-          parts.push(`      <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
-          parts.push(`      <polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${col}"/>`);
+          parts.push(`      <line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`      <polygon points="${x2.toFixed(2)},${y2.toFixed(2)} ${p1x.toFixed(2)},${p1y.toFixed(2)} ${p2x.toFixed(2)},${p2y.toFixed(2)}" fill="${col}"/>`);
           parts.push(`    </g>`);
         } else if (an.type === 'triangle') {
-          const sz = 7 + sw * 2.2;
+          const sz = 3.2 + sw * 1.4;
           const dir = an.dir || 'right';
           let pts;
-          if (dir === 'right') pts = `${x1 + sz},${y1} ${x1 - sz * 0.7},${y1 - sz * 0.7} ${x1 - sz * 0.7},${y1 + sz * 0.7}`;
-          else if (dir === 'left') pts = `${x1 - sz},${y1} ${x1 + sz * 0.7},${y1 - sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
-          else if (dir === 'down') pts = `${x1},${y1 + sz} ${x1 - sz * 0.7},${y1 - sz * 0.7} ${x1 + sz * 0.7},${y1 - sz * 0.7}`;
-          else pts = `${x1},${y1 - sz} ${x1 - sz * 0.7},${y1 + sz * 0.7} ${x1 + sz * 0.7},${y1 + sz * 0.7}`;
+          if (dir === 'right') pts = `${(x1 + sz).toFixed(2)},${y1.toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)}`;
+          else if (dir === 'left') pts = `${(x1 - sz).toFixed(2)},${y1.toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)}`;
+          else if (dir === 'down') pts = `${x1.toFixed(2)},${(y1 + sz).toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 - sz * 0.7).toFixed(2)}`;
+          else pts = `${x1.toFixed(2)},${(y1 - sz).toFixed(2)} ${(x1 - sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)} ${(x1 + sz * 0.7).toFixed(2)},${(y1 + sz * 0.7).toFixed(2)}`;
           parts.push(`    <polygon id="Tri_${escXml(an.id)}" points="${pts}" fill="${col}"/>`);
         } else if (an.type === 'pointer') {
           const pg = GelRenderer.resolvePointerGeom(an, gelX, gelY, gelW, gelH);
           const ang = Math.atan2(pg.tipY - pg.tailY, pg.tipX - pg.tailX);
-          const hs = 6 + sw * 1.4;
+          const hs = 3.0 + sw * 1.2;
           const p1x = pg.tipX - hs * Math.cos(ang - 0.48), p1y = pg.tipY - hs * Math.sin(ang - 0.48);
           const p2x = pg.tipX - hs * Math.cos(ang + 0.48), p2y = pg.tipY - hs * Math.sin(ang + 0.48);
-          const fs = an.fontSize || 13, fw = an.bold ? 'bold' : 'normal';
+          const fs = an.fontSize || 7, fw = an.bold ? 'bold' : 'normal';
           const anchor = pg.onRight ? 'start' : 'end';
-          const tx = pg.tailX + (pg.onRight ? 6 : -6);
+          const tx = pg.tailX + (pg.onRight ? 3 : -3);
           parts.push(`    <g id="Pointer_${escXml(an.id)}">`);
-          parts.push(`      <line x1="${pg.tailX.toFixed(1)}" y1="${pg.tailY.toFixed(1)}" x2="${pg.tipX.toFixed(1)}" y2="${pg.tipY.toFixed(1)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
-          parts.push(`      <polygon points="${pg.tipX.toFixed(1)},${pg.tipY.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${col}"/>`);
-          parts.push(`      <text x="${tx.toFixed(1)}" y="${pg.tailY.toFixed(1)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
+          parts.push(`      <line x1="${pg.tailX.toFixed(2)}" y1="${pg.tailY.toFixed(2)}" x2="${pg.tipX.toFixed(2)}" y2="${pg.tipY.toFixed(2)}" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`      <polygon points="${pg.tipX.toFixed(2)},${pg.tipY.toFixed(2)} ${p1x.toFixed(2)},${p1y.toFixed(2)} ${p2x.toFixed(2)},${p2y.toFixed(2)}" fill="${col}"/>`);
+          parts.push(`      <text x="${tx.toFixed(2)}" y="${pg.tailY.toFixed(2)}" dy="0.35em" font-size="${fs}" font-weight="${fw}" fill="${col}" text-anchor="${anchor}">${escXml(an.text || 'Target')}</text>`);
           parts.push(`    </g>`);
         } else if (an.type === 'rect') {
-          parts.push(`    <rect id="Rect_${escXml(an.id)}" x="${Math.min(x1, x2).toFixed(1)}" y="${Math.min(y1, y2).toFixed(1)}" width="${Math.abs(x2 - x1).toFixed(1)}" height="${Math.abs(y2 - y1).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"${dash}/>`);
+          parts.push(`    <rect id="Rect_${escXml(an.id)}" x="${Math.min(x1, x2).toFixed(2)}" y="${Math.min(y1, y2).toFixed(2)}" width="${Math.abs(x2 - x1).toFixed(2)}" height="${Math.abs(y2 - y1).toFixed(2)}" fill="none" stroke="${col}" stroke-width="${sw}"${dash}/>`);
         } else if (an.type === 'text') {
-          parts.push(`    <text id="Text_${escXml(an.id)}" x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" dy="0.35em" font-size="${an.fontSize || 15}" font-weight="${an.bold ? 'bold' : 'normal'}" fill="${col}" text-anchor="middle">${escXml(an.text || 'Label')}</text>`);
+          parts.push(`    <text id="Text_${escXml(an.id)}" x="${x1.toFixed(2)}" y="${y1.toFixed(2)}" dy="0.35em" font-size="${an.fontSize || 7.5}" font-weight="${an.bold ? 'bold' : 'normal'}" fill="${col}" text-anchor="middle">${escXml(an.text || 'Label')}</text>`);
         }
       }
       parts.push(`  </g>`);
@@ -7938,7 +8288,9 @@ const GelExporter = (() => {
       lines.push(`Multi-Channel: ON | Layout=${mc.layout} | Blend=${mc.blend} | Channels=${mc.channels.map(c => `${c.name}(${c.color}, [${c.black}-${c.white}%], gain=${c.gain})`).join('; ')}`);
     }
     if (state.wbStack && state.wbStack.enabled && state.wbStack.panels.length) {
-      lines.push(`WB Stack: ON | Width=${state.wbStack.targetWidth}px | TitlePos=${state.wbStack.titlePos} | Panels=${state.wbStack.panels.map(p => `${p.title || p.id}(visible=${p.visible}, levels=[${(p.adjust?.black ?? 0).toFixed(1)}-${(p.adjust?.white ?? 100).toFixed(1)}%], inv=${!!p.adjust?.invert})`).join('; ')}`);
+      lines.push(`WB Stack: ON | Width=${state.wbStack.targetWidthMm || 45}mm | TitlePos=${state.wbStack.titlePos} | Panels=${state.wbStack.panels.map(p => `${p.title || p.id}(visible=${p.visible}, levels=[${(p.adjust?.black ?? 0).toFixed(1)}-${(p.adjust?.white ?? 100).toFixed(1)}%], inv=${!!p.adjust?.invert})`).join('; ')}`);
+    } else {
+      lines.push(`Print Width: ${state.layout?.printWidthMm || 65}mm`);
     }
     return lines.join('\n');
   }
@@ -7948,7 +8300,7 @@ const GelExporter = (() => {
     if (!src) return;
     const { rawCanvas } = ImagePipeline.getCanvases();
     const payload = {
-      version: 3,
+      version: 4,
       app: 'GelTool',
       appVersion: GELTOOL_VERSION,
       savedAt: new Date().toISOString(),
@@ -8286,8 +8638,8 @@ const AutoUpdater = (() => {
     const isCropMode = uiState.tool === 'crop';
     const layout = GelRenderer.computeLayout(gelCvs, appState, isCropMode);
     const pad = 34;
-    const scale = Math.min((vw - pad * 2) / layout.totalW, (vh - pad * 2) / layout.totalH, 3);
-    uiState.zoom = Math.max(0.08, scale);
+    const scale = Math.min((vw - pad * 2) / layout.totalW, (vh - pad * 2) / layout.totalH, 12);
+    uiState.zoom = Math.max(0.25, scale);
     uiState.panX = (vw - layout.totalW * uiState.zoom) / 2;
     uiState.panY = (vh - layout.totalH * uiState.zoom) / 2;
     lastGelOrigin = { gelX: layout.gelX, gelY: layout.gelY, isCrop: isCropMode };
@@ -8411,8 +8763,8 @@ const AutoUpdater = (() => {
 
     currentLayout = layout;
 
-    // Live Canvas Dimension Readouts
-    const dimStr = `${layout.totalW} × ${layout.totalH} px`;
+    // Live Canvas Dimension Readouts (True Physical mm)
+    const dimStr = `${ptToMm(layout.totalW).toFixed(1)} × ${ptToMm(layout.totalH).toFixed(1)} mm`;
     $('lblCanvasDim').textContent = dimStr;
     $('stCanvasDim').textContent = `${t('canvasLabel')}: ${dimStr}`;
 
@@ -8427,6 +8779,7 @@ const AutoUpdater = (() => {
 
     currentLayout = GelRenderer.renderFigure(mainCtx, gelCvs, rawCroppedCanvas, appState, {
       isExport: false,
+      zoom: uiState.zoom,
       tool: uiState.tool,
       showGrid: uiState.showGrid,
       compareRaw: uiState.compareRaw,
@@ -8595,18 +8948,23 @@ const AutoUpdater = (() => {
 
     for (const file of files) {
       try {
-        const { imgObj } = await decodeImageFile(file);
+        const { imgObj, isTiff } = await decodeImageFile(file);
         if (!ImagePipeline.getSource()) {
           ImagePipeline.setSource(imgObj);
           $('emptyState').classList.add('hidden');
           $('stImageInfo').textContent = `${imgObj.fileName} (${imgObj.width}×${imgObj.height}, ${imgObj.bitDepth}-bit)`;
+          updateDocActionButtons();
         }
+        const autoLv = (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75)
+          ? ImagePipeline.computeAutoLevelsForImage(imgObj)
+          : null;
 
         if (pendingReplaceChannelId) {
           const ch = appState.multichannel.channels.find(c => c.id === pendingReplaceChannelId);
           if (ch) {
             ImagePipeline.setChannelSource(ch.id, imgObj);
             ch.name = file.name.replace(/\.[^.]+$/, '');
+            if (autoLv) { ch.black = autoLv.black; ch.white = autoLv.white; }
           }
           pendingReplaceChannelId = null;
         } else {
@@ -8618,8 +8976,8 @@ const AutoUpdater = (() => {
             name: file.name.replace(/\.[^.]+$/, '') || `Ch ${idx + 1}`,
             color: CHANNEL_COLORS[idx % CHANNEL_COLORS.length],
             visible: true,
-            black: 2,
-            white: 95,
+            black: autoLv ? autoLv.black : 2,
+            white: autoLv ? autoLv.white : 95,
             gain: 1.0,
             invert: false,
             offsetX: 0,
@@ -8637,6 +8995,7 @@ const AutoUpdater = (() => {
     if (appState.multichannel.channels.length >= 2 && appState.layout.bgColor === '#ffffff') {
       applyBgColor('#000000', false);
     }
+    if (!initialLoadedState) initialLoadedState = JSON.parse(JSON.stringify(appState));
     syncAllUI();
     reprocessAndDraw(true);
     HistoryManager.push(appState);
@@ -8672,19 +9031,23 @@ const AutoUpdater = (() => {
 
     for (const file of files) {
       try {
-        const { imgObj } = await decodeImageFile(file);
+        const { imgObj, isTiff } = await decodeImageFile(file);
         if (!ImagePipeline.getSource()) {
           ImagePipeline.setSource(imgObj);
           $('emptyState').classList.add('hidden');
           $('stImageInfo').textContent = `${imgObj.fileName} (${imgObj.width}×${imgObj.height}, ${imgObj.bitDepth}-bit)`;
           updateDocActionButtons();
         }
+        const autoLv = (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75)
+          ? ImagePipeline.computeAutoLevelsForImage(imgObj)
+          : null;
         const cleanTitle = file.name.replace(/\.[^.]+$/, '') || `Blot ${appState.wbStack.panels.length + 1}`;
         if (pendingReplaceWbPanelId) {
           const p = appState.wbStack.panels.find(x => x.id === pendingReplaceWbPanelId);
           if (p) {
             ImagePipeline.setWbSource(p.id, imgObj);
             if (!p.title || /^Blot \d+$/i.test(p.title)) p.title = cleanTitle;
+            if (autoLv && p.adjust) { p.adjust.black = autoLv.black; p.adjust.white = autoLv.white; }
           }
           pendingReplaceWbPanelId = null;
         } else {
@@ -8692,6 +9055,7 @@ const AutoUpdater = (() => {
           ImagePipeline.setWbSource(id, imgObj);
           const adj = createDefaultAdjust();
           adj.channel = imgObj.isGrayscale ? 'lum' : 'orig';
+          if (autoLv) { adj.black = autoLv.black; adj.white = autoLv.white; }
           appState.wbStack.panels.push({
             id,
             title: cleanTitle,
@@ -8709,6 +9073,7 @@ const AutoUpdater = (() => {
 
     appState.wbStack.enabled = true;
     appState.multichannel.enabled = false;
+    if (!initialLoadedState) initialLoadedState = JSON.parse(JSON.stringify(appState));
     syncAllUI();
     reprocessAndDraw(true);
     HistoryManager.push(appState, t('histWbAdd'));
@@ -8795,7 +9160,7 @@ const AutoUpdater = (() => {
     } else {
       ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
       if (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75) {
-        const auto = ImagePipeline.computeAutoLevels();
+        const auto = ImagePipeline.computeAutoLevelsForImage(imgObj);
         appState.adjust.black = auto.black;
         appState.adjust.white = auto.white;
       }
@@ -8865,8 +9230,13 @@ const AutoUpdater = (() => {
 
     const def = createDefaultState();
     appState = Object.assign(def, proj.state);
+    appState.layout = Object.assign(def.layout, appState.layout || {});
     appState.markerRef = Object.assign(createDefaultMarkerRef(), appState.markerRef || {});
     appState.wbStack = Object.assign(def.wbStack, appState.wbStack || {});
+    // Backward compatibility for pre-v4 pixel-unit projects
+    if (appState.wbStack.targetWidth && !appState.wbStack.targetWidthMm) {
+      appState.wbStack.targetWidthMm = Math.max(25, Math.min(180, Math.round(appState.wbStack.targetWidth / 8)));
+    }
     uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
     uiState.selectedAnnoId = null;
     uiState.selectedRoiId = null;
@@ -8907,10 +9277,10 @@ const AutoUpdater = (() => {
   }
 
   function getWbPanelRenderedSize(panel) {
-    const uW = appState.wbStack.targetWidth || 440;
+    const uWMm = appState.wbStack.targetWidthMm || 45;
     const ratio = getWbPanelCropAspect(panel);
-    if (!ratio) return { w: uW, h: 120 };
-    return { w: uW, h: Math.max(24, Math.round(uW / ratio)) };
+    if (!ratio) return { wMm: uWMm, hMm: 14.0 };
+    return { wMm: +uWMm.toFixed(1), hMm: +Math.max(4, uWMm / ratio).toFixed(1) };
   }
 
   function computeUniformCropForPanel(panel, targetRatio) {
@@ -8950,7 +9320,7 @@ const AutoUpdater = (() => {
     HistoryManager.push(appState, t('histWbUniformCrop'));
     fitView();
     const sz = getWbPanelRenderedSize(active);
-    toast(t('wbMatchHeightToast').replace('{w}', String(sz.w)).replace('{h}', String(sz.h)));
+    toast(t('wbMatchHeightToast').replace('{w}', sz.wMm.toFixed(1)).replace('{h}', sz.hMm.toFixed(1)));
   }
 
   function copyCropToAllWbStrips() {
@@ -9100,19 +9470,27 @@ const AutoUpdater = (() => {
     document.querySelectorAll('#presetGrid .preset-chip').forEach(b => b.classList.toggle('active', b.dataset.preset === a.preset));
 
     const lay = appState.layout;
+    if ($('slPrintWidthMm')) {
+      const effW = appState.wbStack?.enabled ? (appState.wbStack.targetWidthMm || 45) : (lay.printWidthMm || 65);
+      $('slPrintWidthMm').value = effW;
+      $('valPrintWidthMm').textContent = effW + ' mm';
+      document.querySelectorAll('#printWidthPresets .btn[data-pw]').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.pw) === Math.round(effW));
+      });
+    }
     document.querySelectorAll('#canvasModeSeg .seg-btn').forEach(b => {
       b.classList.toggle('active', (b.dataset.cmode === 'auto') === !!lay.autoMargin);
     });
     $('autoPaddingRow').style.display = lay.autoMargin ? 'block' : 'none';
     $('manualMarginsRow').style.display = lay.autoMargin ? 'none' : 'block';
-    $('slExtraPad').value = lay.extraPadding ?? 16;
-    $('valExtraPad').textContent = (lay.extraPadding ?? 16) + 'px';
-    $('numMarginT').value = lay.marginTop;
-    $('numMarginB').value = lay.marginBottom;
-    $('numMarginL').value = lay.marginLeft;
-    $('numMarginR').value = lay.marginRight;
+    $('slExtraPad').value = lay.extraPadding ?? 6;
+    $('valExtraPad').textContent = (lay.extraPadding ?? 6) + ' pt';
+    $('numMarginT').value = Math.round(lay.marginTop);
+    $('numMarginB').value = Math.round(lay.marginBottom);
+    $('numMarginL').value = Math.round(lay.marginLeft);
+    $('numMarginR').value = Math.round(lay.marginRight);
     $('slBorderWidth').value = lay.borderWidth;
-    $('valBorderWidth').textContent = lay.borderWidth + 'px';
+    $('valBorderWidth').textContent = Number(lay.borderWidth).toFixed(2).replace(/\.00$/, '') + ' pt';
     $('clrBorder').value = lay.borderColor;
     $('selFont').value = lay.fontFamily;
     document.querySelectorAll('#bgModeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bg === lay.bgColor));
@@ -9123,8 +9501,8 @@ const AutoUpdater = (() => {
     $('chkMcEnabled').checked = !!mc.enabled;
     $('selMcLayout').value = mc.layout || 'horizontal';
     $('selMcBlend').value = mc.blend || 'screen';
-    $('slMcGap').value = mc.gap ?? 18;
-    $('valMcGap').textContent = (mc.gap ?? 18) + 'px';
+    $('slMcGap').value = mc.gap ?? 6;
+    $('valMcGap').textContent = (mc.gap ?? 6) + ' pt';
     $('chkMcShowMerge').checked = !!mc.showMerge;
     $('chkMcShowTitles').checked = !!mc.showTitles;
 
@@ -9244,18 +9622,22 @@ const AutoUpdater = (() => {
     const wb = appState.wbStack;
     if (!wb || !$('chkWbEnabled')) return;
     $('chkWbEnabled').checked = !!wb.enabled;
-    $('slWbWidth').value = wb.targetWidth || 440;
-    $('valWbWidth').textContent = (wb.targetWidth || 440) + 'px';
-    $('slWbGap').value = wb.gap ?? 28;
-    $('valWbGap').textContent = (wb.gap ?? 28) + 'px';
+    const wbW = wb.targetWidthMm || 45;
+    $('slWbWidth').value = wbW;
+    $('valWbWidth').textContent = wbW + ' mm';
+    document.querySelectorAll('#wbWidthPresets .btn[data-wbw]').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.wbw) === Math.round(wbW));
+    });
+    $('slWbGap').value = wb.gap ?? 6;
+    $('valWbGap').textContent = (wb.gap ?? 6) + ' pt';
     $('selWbTitlePos').value = wb.titlePos || 'bottom';
-    $('slWbTitleFs').value = wb.titleFontSize || 16;
-    $('valWbTitleFs').textContent = (wb.titleFontSize || 16) + 'px';
+    $('slWbTitleFs').value = wb.titleFontSize || 7;
+    $('valWbTitleFs').textContent = (wb.titleFontSize || 7) + ' pt';
     $('chkWbTitleBold').checked = !!wb.titleBold;
     $('slWbTitleOx').value = wb.titleOffsetX || 0;
-    $('valWbTitleOx').textContent = Math.round(wb.titleOffsetX || 0) + 'px';
+    $('valWbTitleOx').textContent = +(wb.titleOffsetX || 0).toFixed(1) + 'pt';
     $('slWbTitleOy').value = wb.titleOffsetY || 0;
-    $('valWbTitleOy').textContent = Math.round(wb.titleOffsetY || 0) + 'px';
+    $('valWbTitleOy').textContent = +(wb.titleOffsetY || 0).toFixed(1) + 'pt';
     $('chkWbUnitTopOnly').checked = wb.unitTopOnly !== false;
     $('chkWbLockAspect').checked = !!wb.lockCropAspect;
 
@@ -9270,10 +9652,10 @@ const AutoUpdater = (() => {
       wb.activePanelId = wb.panels[0].id;
     }
 
-    // Check if all visible panels have matching rendered heights (within 2px tolerance)
+    // Check if all visible panels have matching physical heights (within 0.4 mm tolerance)
     const visSizes = wb.panels.filter(p => p.visible !== false).map(p => getWbPanelRenderedSize(p));
-    const refH = visSizes.length ? visSizes[0].h : 0;
-    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.h - refH) <= 2);
+    const refH = visSizes.length ? visSizes[0].hMm : 0;
+    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.hMm - refH) <= 0.4);
 
     wb.panels.forEach((p, idx) => {
       const isActive = p.id === wb.activePanelId;
@@ -9299,7 +9681,7 @@ const AutoUpdater = (() => {
           <button class="btn btn-sm" data-r="rep">${t('mcReplace')}</button>
         </div>
         <div class="wb-card-meta">
-          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.w} × ${sz.h} px</span>
+          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.wMm.toFixed(1)} × ${sz.hMm.toFixed(1)} mm</span>
           ${hasRef ? `<label style="display:flex;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;color:var(--teal)" title="${t('mkRefToggleTip')}"><input type="checkbox" ${refOn ? 'checked' : ''} data-r="refvis">${t('mkRefEnable')}</label>` : ''}
         </div>
       `;
@@ -9391,24 +9773,24 @@ const AutoUpdater = (() => {
       $('txtLaneNames').value = l.labels.slice(0, l.count).join(', ');
     }
     $('slLaneFont').value = l.fontSize;
-    $('valLaneFont').textContent = l.fontSize + 'px';
+    $('valLaneFont').textContent = l.fontSize + ' pt';
     $('chkLaneBold').checked = l.bold;
     $('slLaneOffsetY').value = l.offsetY || 0;
-    $('valLaneOffsetY').textContent = Math.round(l.offsetY || 0) + 'px';
+    $('valLaneOffsetY').textContent = +(l.offsetY || 0).toFixed(1) + 'pt';
     $('chkLaneGuides').checked = !!l.showGuides;
     document.querySelectorAll('#laneAlignModeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.amode === (l.alignMode || 'single')));
     document.querySelectorAll('#laneAngleSeg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.angle) === l.angle));
 
     const mx = appState.matrix;
     $('chkMatrixEnabled').checked = !!mx.enabled;
-    $('slMxFont').value = mx.fontSize || 13;
-    $('valMxFont').textContent = (mx.fontSize || 13) + 'px';
-    $('slMxRowH').value = mx.rowHeight || 22;
-    $('valMxRowH').textContent = (mx.rowHeight || 22) + 'px';
+    $('slMxFont').value = mx.fontSize || 7;
+    $('valMxFont').textContent = (mx.fontSize || 7) + 'pt';
+    $('slMxRowH').value = mx.rowHeight || 10;
+    $('valMxRowH').textContent = (mx.rowHeight || 10) + 'pt';
     $('slMxOffsetY').value = mx.offsetY || 0;
-    $('valMxOffsetY').textContent = Math.round(mx.offsetY || 0) + 'px';
+    $('valMxOffsetY').textContent = +(mx.offsetY || 0).toFixed(1) + 'pt';
     $('slMxTitleX').value = mx.titleOffsetX || 0;
-    $('valMxTitleX').textContent = Math.round(mx.titleOffsetX || 0) + 'px';
+    $('valMxTitleX').textContent = +(mx.titleOffsetX || 0).toFixed(1) + 'pt';
     $('chkMxDivider').checked = mx.showDivider !== false;
     $('chkMxRowLines').checked = !!mx.showRowLines;
     $('selMxAlign').value = mx.titleAlign || 'right';
@@ -9757,147 +10139,6 @@ const AutoUpdater = (() => {
     });
   }
 
-  function syncWbStackUI() {
-    const wb = appState.wbStack;
-    if (!wb || !$('chkWbEnabled')) return;
-    $('chkWbEnabled').checked = !!wb.enabled;
-    $('slWbWidth').value = wb.targetWidth || 440;
-    $('valWbWidth').textContent = (wb.targetWidth || 440) + 'px';
-    $('slWbGap').value = wb.gap ?? 28;
-    $('valWbGap').textContent = (wb.gap ?? 28) + 'px';
-    $('selWbTitlePos').value = wb.titlePos || 'bottom';
-    $('slWbTitleFs').value = wb.titleFontSize || 16;
-    $('valWbTitleFs').textContent = (wb.titleFontSize || 16) + 'px';
-    $('chkWbTitleBold').checked = !!wb.titleBold;
-    $('slWbTitleOx').value = wb.titleOffsetX || 0;
-    $('valWbTitleOx').textContent = Math.round(wb.titleOffsetX || 0) + 'px';
-    $('slWbTitleOy').value = wb.titleOffsetY || 0;
-    $('valWbTitleOy').textContent = Math.round(wb.titleOffsetY || 0) + 'px';
-    $('chkWbUnitTopOnly').checked = wb.unitTopOnly !== false;
-    $('chkWbLockAspect').checked = !!wb.lockCropAspect;
-
-    const wrap = $('wbPanelListWrap');
-    wrap.innerHTML = '';
-    if (!wb.panels.length) {
-      wrap.innerHTML = `<div class="section"><div class="section-note" style="margin:0">${t('wbEmptyTip')}</div></div>`;
-      return;
-    }
-
-    if (!wb.panels.some(p => p.id === wb.activePanelId)) {
-      wb.activePanelId = wb.panels[0].id;
-    }
-
-    // Check if all visible panels have matching rendered heights (within 2px tolerance)
-    const visSizes = wb.panels.filter(p => p.visible !== false).map(p => getWbPanelRenderedSize(p));
-    const refH = visSizes.length ? visSizes[0].h : 0;
-    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.h - refH) <= 2);
-
-    wb.panels.forEach((p, idx) => {
-      const isActive = p.id === wb.activePanelId;
-      const hasRef = !!ImagePipeline.getMarkerRefSource(p.id);
-      const refOn = hasRef && p.markerRef && p.markerRef.enabled;
-      const sz = getWbPanelRenderedSize(p);
-
-      const card = document.createElement('div');
-      card.className = 'wb-panel-card' + (isActive ? ' active' : '') + (p.visible === false ? ' disabled' : '');
-      card.innerHTML = `
-        <div class="wb-card-head">
-          <input type="checkbox" ${p.visible !== false ? 'checked' : ''} data-r="vis" title="${t('wbVisibleTip')}">
-          <span class="wb-card-idx">#${idx + 1}</span>
-          <input type="text" value="${escapeAttr(p.title || '')}" placeholder="${escapeAttr(t('wbTitlePh'))}" data-r="title">
-          <button class="mx-mini-btn" data-r="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
-          <button class="mx-mini-btn" data-r="dn" ${idx === wb.panels.length - 1 ? 'disabled' : ''}>↓</button>
-          <button class="mx-mini-btn danger" data-r="del">✕</button>
-        </div>
-        <div class="wb-card-actions">
-          <button class="btn btn-sm" data-r="adj">${t('wbActAdjust')}</button>
-          <button class="btn btn-sm" data-r="crop">${t('wbActCrop')}</button>
-          <button class="btn btn-sm ${refOn ? 'active' : ''}" data-r="mkref" title="${t('mkRefBtnTip')}">${hasRef ? t('wbActMkRefOn') : t('wbActMkRef')}</button>
-          <button class="btn btn-sm" data-r="rep">${t('mcReplace')}</button>
-        </div>
-        <div class="wb-card-meta">
-          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.w} × ${sz.h} px</span>
-          ${hasRef ? `<label style="display:flex;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;color:var(--teal)" title="${t('mkRefToggleTip')}"><input type="checkbox" ${refOn ? 'checked' : ''} data-r="refvis">${t('mkRefEnable')}</label>` : ''}
-        </div>
-      `;
-
-      const selectThisPanel = () => {
-        if (wb.activePanelId !== p.id) {
-          wb.activePanelId = p.id;
-          uiState.activeMarkerId = (p.markers && p.markers[0]?.id) || null;
-          syncAdjustUI();
-          syncWbStackUI();
-          renderMarkerEditor();
-          reprocessAndDraw(false);
-        }
-      };
-
-      card.addEventListener('click', (e) => {
-        if (['INPUT', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return;
-        selectThisPanel();
-      });
-      card.querySelector('[data-r="vis"]').addEventListener('change', (e) => {
-        p.visible = e.target.checked;
-        syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab'));
-      });
-      const titleInp = card.querySelector('[data-r="title"]');
-      const syncTitle = () => { p.title = titleInp.value; requestDraw(); };
-      titleInp.addEventListener('focus', selectThisPanel);
-      titleInp.addEventListener('input', (e) => { if (!e.isComposing) syncTitle(); });
-      titleInp.addEventListener('compositionend', syncTitle);
-      titleInp.addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
-
-      card.querySelector('[data-r="up"]').addEventListener('click', () => {
-        if (idx > 0) { [wb.panels[idx - 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx - 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
-      });
-      card.querySelector('[data-r="dn"]').addEventListener('click', () => {
-        if (idx < wb.panels.length - 1) { [wb.panels[idx + 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx + 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
-      });
-      card.querySelector('[data-r="del"]').addEventListener('click', () => {
-        wb.panels.splice(idx, 1);
-        ImagePipeline.removeWbSource(p.id);
-        ImagePipeline.removeMarkerRefSource(p.id);
-        if (!wb.panels.length) wb.enabled = false;
-        else if (wb.activePanelId === p.id) wb.activePanelId = wb.panels[0].id;
-        syncAllUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('wbStackTab')); fitView();
-      });
-      card.querySelector('[data-r="adj"]').addEventListener('click', () => {
-        selectThisPanel(); switchTab('adjust');
-      });
-      card.querySelector('[data-r="crop"]').addEventListener('click', () => {
-        wb.activePanelId = p.id;
-        syncAdjustUI(); syncWbStackUI();
-        ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
-        setTool('crop');
-      });
-      card.querySelector('[data-r="mkref"]').addEventListener('click', () => {
-        wb.activePanelId = p.id;
-        if (hasRef) {
-          syncAllUI(); switchTab('annotate');
-        } else {
-          pendingMarkerRefKey = p.id;
-          $('markerRefFileInput').click();
-        }
-      });
-      card.querySelector('[data-r="rep"]').addEventListener('click', () => {
-        pendingReplaceWbPanelId = p.id;
-        $('wbPanelFileInput').click();
-      });
-
-      const refVis = card.querySelector('[data-r="refvis"]');
-      if (refVis) {
-        refVis.addEventListener('change', (e) => {
-          if (!p.markerRef) p.markerRef = createDefaultMarkerRef();
-          p.markerRef.enabled = e.target.checked;
-          syncWbStackUI(); renderMarkerEditor(); requestDraw();
-          HistoryManager.push(appState, t('histMarkerRef'));
-        });
-      }
-
-      wrap.appendChild(card);
-    });
-  }
-
   function renderBracketList() {
     const wrap = $('bracketList');
     wrap.innerHTML = '';
@@ -10010,14 +10251,14 @@ const AutoUpdater = (() => {
           <input type="checkbox" id="mkShowUnit" ${mk.showUnitHeader ? 'checked' : ''}> ${t('showUnit')}
         </label>
         <div style="display:flex;align-items:center;gap:5px">
-          <input type="number" id="mkFontSz" min="8" max="28" value="${mk.fontSize || 13}" style="width:48px">
+          <input type="number" id="mkFontSz" min="4" max="18" step="0.5" value="${mk.fontSize || 7}" style="width:50px">
           <input type="color" id="mkColor" value="${mk.color || '#111111'}">
         </div>
       </div>
       <div class="ctrl-row">
         <span class="ctrl-label">${t('markerOffsetX')}</span>
-        <input type="range" id="mkOffsetX" min="-15" max="60" step="1" value="${mk.offsetX || 0}">
-        <span class="ctrl-val" id="mkOffsetXVal" style="min-width:34px">${Math.round(mk.offsetX || 0)}px</span>
+        <input type="range" id="mkOffsetX" min="-8" max="30" step="0.5" value="${mk.offsetX || 0}">
+        <span class="ctrl-val" id="mkOffsetXVal" style="min-width:34px">${+(mk.offsetX || 0).toFixed(1)}pt</span>
         <button class="btn btn-sm" id="mkResetPos" title="${t('resetPos')}">↺</button>
       </div>
       <div class="item-list" id="mkBandsList" style="margin-bottom:6px"></div>
@@ -10047,11 +10288,11 @@ const AutoUpdater = (() => {
     $('mkSideR').addEventListener('click', () => { mk.side = 'right'; HistoryManager.push(appState); renderMarkerEditor(); requestDraw(); });
     $('mkUnitInp').addEventListener('input', (e) => { mk.unit = e.target.value; renderAnalysisPanels(); requestDraw(); });
     $('mkShowUnit').addEventListener('change', (e) => { mk.showUnitHeader = e.target.checked; requestDraw(); });
-    $('mkFontSz').addEventListener('input', (e) => { mk.fontSize = Math.max(8, parseInt(e.target.value) || 13); requestDraw(); });
+    $('mkFontSz').addEventListener('input', (e) => { mk.fontSize = Math.max(4, parseFloat(e.target.value) || 7); requestDraw(); });
     $('mkColor').addEventListener('input', (e) => { mk.color = e.target.value; requestDraw(); });
     $('mkOffsetX').addEventListener('input', (e) => {
-      mk.offsetX = parseInt(e.target.value) || 0;
-      $('mkOffsetXVal').textContent = mk.offsetX + 'px';
+      mk.offsetX = parseFloat(e.target.value) || 0;
+      $('mkOffsetXVal').textContent = mk.offsetX + 'pt';
       requestDraw();
     });
     $('mkOffsetX').addEventListener('change', () => HistoryManager.push(appState));
@@ -10126,7 +10367,7 @@ const AutoUpdater = (() => {
         </div>
         <div class="ctrl-row">
           <span class="ctrl-label">${t('fontSize')}</span>
-          <input type="number" id="anFontInp" min="8" max="42" value="${an.fontSize || 14}" style="width:60px">
+          <input type="number" id="anFontInp" min="4" max="24" step="0.5" value="${an.fontSize || 7}" style="width:56px">
           <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer">
             <input type="checkbox" id="anBoldChk" ${an.bold ? 'checked' : ''}> ${t('bold')}
           </label>
@@ -10146,7 +10387,7 @@ const AutoUpdater = (() => {
         <input type="color" id="anColorInp" value="${an.color || '#ef4444'}">
         ${hasStroke ? `
           <span class="ctrl-label">${t('strokeWidth')}</span>
-          <input type="number" id="anSwInp" min="1" max="8" step="0.5" value="${an.strokeWidth || 2}" style="width:50px">
+          <input type="number" id="anSwInp" min="0.25" max="4" step="0.25" value="${an.strokeWidth || 1}" style="width:54px">
           <label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer">
             <input type="checkbox" id="anDashChk" ${an.dashed ? 'checked' : ''}> ${t('dashed')}
           </label>` : ''}
@@ -10159,7 +10400,7 @@ const AutoUpdater = (() => {
     });
     if (hasText) {
       $('anTextInp').addEventListener('input', (e) => { an.text = e.target.value; requestDraw(); });
-      $('anFontInp').addEventListener('input', (e) => { an.fontSize = Math.max(8, parseInt(e.target.value) || 14); requestDraw(); });
+      $('anFontInp').addEventListener('input', (e) => { an.fontSize = Math.max(4, parseFloat(e.target.value) || 7); requestDraw(); });
       $('anBoldChk').addEventListener('change', (e) => { an.bold = e.target.checked; requestDraw(); });
     }
     if (hasDir) {
@@ -10169,7 +10410,7 @@ const AutoUpdater = (() => {
     }
     $('anColorInp').addEventListener('input', (e) => { an.color = e.target.value; requestDraw(); });
     if (hasStroke) {
-      $('anSwInp').addEventListener('input', (e) => { an.strokeWidth = Math.max(0.5, parseFloat(e.target.value) || 2); requestDraw(); });
+      $('anSwInp').addEventListener('input', (e) => { an.strokeWidth = Math.max(0.25, parseFloat(e.target.value) || 1); requestDraw(); });
       $('anDashChk').addEventListener('change', (e) => { an.dashed = e.target.checked; requestDraw(); });
     }
   }
@@ -10767,19 +11008,19 @@ const AutoUpdater = (() => {
           const isRight = mk.side === 'right';
           const sign = isRight ? 1 : -1;
           const edgeX = (isRight ? gelX + gelW : gelX) + sign * (mk.offsetX || 0);
-          const xMin = isRight ? edgeX - 8 : edgeX - 115;
-          const xMax = isRight ? edgeX + 115 : edgeX + 8;
+          const xMin = isRight ? edgeX - 5 : edgeX - 58;
+          const xMax = isRight ? edgeX + 58 : edgeX + 5;
           if (fx >= xMin && fx <= xMax) {
             for (const mp of panelsForMk) {
               for (const b of mk.bands) {
                 if (b.y < -0.005 || b.y > 1.005) continue;
                 const by = gelY + mp.ry + b.y * mp.rh;
-                if (Math.abs(fy - by) <= Math.max(9, tol)) {
-                  const tickLen = mk.tickLength || 7;
-                  const fs = mk.fontSize || 13;
+                if (Math.abs(fy - by) <= Math.max(4.5, tol)) {
+                  const tickLen = mk.tickLength || 3;
+                  const fs = mk.fontSize || 7;
                   const tw = GelRenderer.measureTextW(b.label || String(b.value), `bold ${fs}px ${fontFam}`);
-                  const bx = isRight ? (edgeX - 2) : (edgeX - tickLen - 7 - tw);
-                  const bw = tickLen + tw + 10;
+                  const bx = isRight ? (edgeX - 1.5) : (edgeX - tickLen - 3.5 - tw);
+                  const bw = tickLen + tw + 5;
                   return { kind: 'markerBand', marker: mk, band: b, panel: mp, wbPanelId, box: { x: bx, y: by - fs * 0.65, w: bw, h: fs * 1.3 } };
                 }
               }
@@ -11015,7 +11256,7 @@ const AutoUpdater = (() => {
 
     const defaultCol = appState.layout.bgColor === '#000000' ? '#facc15' : '#dc2626';
     if (uiState.tool === 'arrow' || uiState.tool === 'rect') {
-      const an = { id: uid('an'), type: uiState.tool, x: nx, y: ny, x2: nx, y2: ny, color: defaultCol, strokeWidth: 2, dashed: uiState.tool === 'rect' };
+      const an = { id: uid('an'), type: uiState.tool, x: nx, y: ny, x2: nx, y2: ny, color: defaultCol, strokeWidth: 1.0, dashed: uiState.tool === 'rect' };
       appState.annotations.push(an); uiState.selectedAnnoId = an.id;
       drag = { kind: 'annoEnd2', anno: an, isNew: true };
       renderAnnoInspector(); requestDraw(); return;
@@ -11027,20 +11268,20 @@ const AutoUpdater = (() => {
         x: Math.max(0.02, Math.min(0.98, nx)), y: Math.max(0.02, Math.min(0.98, ny)),
         x2: onRight ? 1.04 : -0.04, y2: Math.max(0.02, Math.min(0.98, ny)),
         text: currentLang === 'zh' ? '目标蛋白' : 'Target',
-        color: appState.layout.textColor || '#111111', strokeWidth: 1.8, fontSize: 13, bold: true
+        color: appState.layout.textColor || '#111111', strokeWidth: 0.9, fontSize: 7, bold: true
       };
       appState.annotations.push(an); uiState.selectedAnnoId = an.id;
       HistoryManager.push(appState, `${t('histAnnoAdd')}: Pointer`); switchTab('annotate'); renderAnnoInspector(); setTool('select'); requestDraw(); return;
     }
     if (uiState.tool === 'triangle') {
-      const an = { id: uid('an'), type: 'triangle', x: nx, y: ny, dir: 'right', color: defaultCol, strokeWidth: 2 };
+      const an = { id: uid('an'), type: 'triangle', x: nx, y: ny, dir: 'right', color: defaultCol, strokeWidth: 1.0 };
       appState.annotations.push(an); uiState.selectedAnnoId = an.id;
       HistoryManager.push(appState, `${t('histAnnoAdd')}: Triangle`); switchTab('annotate'); renderAnnoInspector(); requestDraw(); return;
     }
     if (uiState.tool === 'text') {
       const txt = prompt(currentLang === 'zh' ? '输入文字标签：' : 'Enter text label:', 'Label');
       if (txt && txt.trim()) {
-        const an = { id: uid('an'), type: 'text', x: nx, y: ny, text: txt.trim(), color: appState.layout.textColor || '#111111', fontSize: 15, bold: true };
+        const an = { id: uid('an'), type: 'text', x: nx, y: ny, text: txt.trim(), color: appState.layout.textColor || '#111111', fontSize: 7.5, bold: true };
         appState.annotations.push(an); uiState.selectedAnnoId = an.id;
         HistoryManager.push(appState, `${t('histAnnoAdd')}: ${txt.trim()}`); switchTab('annotate'); renderAnnoInspector(); requestDraw();
       }
@@ -11161,36 +11402,36 @@ const AutoUpdater = (() => {
     if (drag.kind === 'matrixTitle') {
       const dxPx = (pt.x - gelX) - drag.startGelX;
       const dyPx = (pt.y - gelY) - drag.startGelY;
-      appState.matrix.titleOffsetX = Math.max(-80, Math.min(80, Math.round(drag.origTitleOffsetX + dxPx)));
-      appState.matrix.offsetY = Math.max(-80, Math.min(80, Math.round(drag.origOffsetY + dyPx)));
+      appState.matrix.titleOffsetX = Math.max(-40, Math.min(40, Math.round((drag.origTitleOffsetX + dxPx) * 2) / 2));
+      appState.matrix.offsetY = Math.max(-30, Math.min(30, Math.round((drag.origOffsetY + dyPx) * 2) / 2));
       $('slMxTitleX').value = appState.matrix.titleOffsetX;
-      $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'px';
+      $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'pt';
       $('slMxOffsetY').value = appState.matrix.offsetY;
-      $('valMxOffsetY').textContent = appState.matrix.offsetY + 'px';
+      $('valMxOffsetY').textContent = appState.matrix.offsetY + 'pt';
       requestDraw(); return;
     }
     if (drag.kind === 'bracket') {
-      drag.bracket.offsetX = Math.round(drag.origOffX + ((pt.x - gelX) - drag.startGelX));
-      drag.bracket.offsetY = Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY));
+      drag.bracket.offsetX = Math.round((drag.origOffX + ((pt.x - gelX) - drag.startGelX)) * 2) / 2;
+      drag.bracket.offsetY = Math.round((drag.origOffY + ((pt.y - gelY) - drag.startGelY)) * 2) / 2;
       requestDraw(); return;
     }
     if (drag.kind === 'mcTitle') {
-      appState.multichannel.titleOffsetY = Math.max(-50, Math.min(40, Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY))));
+      appState.multichannel.titleOffsetY = Math.max(-25, Math.min(20, Math.round((drag.origOffY + ((pt.y - gelY) - drag.startGelY)) * 2) / 2));
       requestDraw(); return;
     }
     if (drag.kind === 'wbTitle') {
       const dxPx = (pt.x - gelX) - drag.startGelX;
       const dyPx = (pt.y - gelY) - drag.startGelY;
-      if (Math.hypot(dxPx, dyPx) > 2) drag.dragged = true;
-      appState.wbStack.titleOffsetX = Math.max(-160, Math.min(160, Math.round(drag.origOffX + dxPx)));
-      appState.wbStack.titleOffsetY = Math.max(-80, Math.min(80, Math.round(drag.origOffY + dyPx)));
-      if ($('slWbTitleOx')) { $('slWbTitleOx').value = appState.wbStack.titleOffsetX; $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'px'; }
-      if ($('slWbTitleOy')) { $('slWbTitleOy').value = appState.wbStack.titleOffsetY; $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'px'; }
+      if (Math.hypot(dxPx, dyPx) > 1) drag.dragged = true;
+      appState.wbStack.titleOffsetX = Math.max(-60, Math.min(60, Math.round((drag.origOffX + dxPx) * 2) / 2));
+      appState.wbStack.titleOffsetY = Math.max(-40, Math.min(40, Math.round((drag.origOffY + dyPx) * 2) / 2));
+      if ($('slWbTitleOx')) { $('slWbTitleOx').value = appState.wbStack.titleOffsetX; $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'pt'; }
+      if ($('slWbTitleOy')) { $('slWbTitleOy').value = appState.wbStack.titleOffsetY; $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'pt'; }
       requestDraw(); return;
     }
     if (drag.kind === 'markerUnit') {
-      drag.marker.unitOffsetX = Math.round(drag.origOffX + ((pt.x - gelX) - drag.startGelX));
-      drag.marker.unitOffsetY = Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY));
+      drag.marker.unitOffsetX = Math.round((drag.origOffX + ((pt.x - gelX) - drag.startGelX)) * 2) / 2;
+      drag.marker.unitOffsetY = Math.round((drag.origOffY + ((pt.y - gelY) - drag.startGelY)) * 2) / 2;
       requestDraw(); return;
     }
     if (drag.kind === 'markerBand') {
@@ -11469,7 +11710,7 @@ const AutoUpdater = (() => {
     e.preventDefault();
     const rect = mainCanvas.getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
-    const nextZoom = Math.max(0.08, Math.min(8, uiState.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    const nextZoom = Math.max(0.25, Math.min(24, uiState.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     const ratio = nextZoom / uiState.zoom;
     uiState.panX = sx - (sx - uiState.panX) * ratio;
     uiState.panY = sy - (sy - uiState.panY) * ratio;
@@ -11528,8 +11769,18 @@ const AutoUpdater = (() => {
       e.preventDefault(); dragCounter = 0; $('dropOverlay').classList.remove('visible');
       const files = e.dataTransfer?.files;
       if (!files || !files.length) return;
-      // Dropping multiple image files at once automatically launches Multi-Channel Fluorescence Merge!
-      if (files.length >= 2 && Array.from(files).every(f => !f.name.endsWith('.json'))) {
+      const fileArr = Array.from(files);
+      const hasJson = fileArr.some(f => f.name.toLowerCase().endsWith('.json'));
+      if (hasJson) {
+        loadFile(fileArr.find(f => f.name.toLowerCase().endsWith('.json')));
+        return;
+      }
+      const inWbMode = $('pane-wbstack')?.classList.contains('active') || appState.wbStack.enabled;
+      const inMcMode = $('pane-channels')?.classList.contains('active') || appState.multichannel.enabled;
+      if (inWbMode) {
+        addWbPanelFiles(files);
+        switchTab('wbstack');
+      } else if (inMcMode || fileArr.length >= 2) {
         addChannelFiles(files);
         switchTab('channels');
       } else {
@@ -11616,15 +11867,15 @@ const AutoUpdater = (() => {
     $('btnBackHome').addEventListener('click', promptBackHome);
     $('brandHomeTrigger').addEventListener('click', promptBackHome);
 
-    $('btnZoomIn').addEventListener('click', () => { uiState.zoom = Math.min(8, uiState.zoom * 1.2); updateZoomDisplay(); requestDraw(); });
-    $('btnZoomOut').addEventListener('click', () => { uiState.zoom = Math.max(0.08, uiState.zoom / 1.2); updateZoomDisplay(); requestDraw(); });
+    $('btnZoomIn').addEventListener('click', () => { uiState.zoom = Math.min(24, uiState.zoom * 1.2); updateZoomDisplay(); requestDraw(); });
+    $('btnZoomOut').addEventListener('click', () => { uiState.zoom = Math.max(0.25, uiState.zoom / 1.2); updateZoomDisplay(); requestDraw(); });
     $('btnZoomFit').addEventListener('click', fitView);
     $('btnCompare').addEventListener('click', () => { uiState.compareRaw = !uiState.compareRaw; $('btnCompare').classList.toggle('active', uiState.compareRaw); requestDraw(); });
 
-    // Quick Copy PNG & Copy Vector to AI!
+    // Quick Copy PNG (300 DPI) & Copy Vector to AI!
     $('btnCopyQuick').addEventListener('click', async () => {
       if (!ImagePipeline.getSource()) return;
-      try { await GelExporter.copyPngToClipboard(appState, 2); toast(t('copiedImgToast')); }
+      try { await GelExporter.copyPngToClipboard(appState, 300); toast(t('copiedImgToast')); }
       catch (err) { toast('Copy failed: ' + err.message, 3000); }
     });
     const doCopyAi = async () => {
@@ -11657,18 +11908,21 @@ const AutoUpdater = (() => {
 
     $('btnModalDownload').addEventListener('click', async () => {
       const fmt = uiState.exportFormat;
+      const dpi = parseInt($('expScale').value, 10) || 300;
       if (fmt === 'svg') {
         GelExporter.exportSVG(appState);
       } else if (fmt === 'pdf') {
         await GelExporter.exportPDF(appState);
         toast(t('pdfSuccess'), 3200);
       } else {
-        GelExporter.exportBitmap(appState, fmt, parseInt($('expScale').value) || 2, (parseInt($('expQuality').value) || 95) / 100);
+        GelExporter.exportBitmap(appState, fmt, dpi, (parseInt($('expQuality').value) || 95) / 100);
+        if (fmt === 'tiff') toast(t('tiffExportSuccess').replace('{dpi}', String(dpi)), 3200);
       }
       $('exportModal').classList.remove('open');
     });
     $('btnModalCopyImg').addEventListener('click', async () => {
-      try { await GelExporter.copyPngToClipboard(appState, parseInt($('expScale').value) || 2); toast(t('copiedImgToast')); }
+      const dpi = parseInt($('expScale').value, 10) || 300;
+      try { await GelExporter.copyPngToClipboard(appState, dpi); toast(t('copiedImgToast')); }
       catch (err) { toast('Copy failed: ' + err.message); }
     });
     $('btnExportProject').addEventListener('click', () => { GelExporter.saveProject(appState); toast(t('savedProjToast')); });
@@ -11910,9 +12164,10 @@ const AutoUpdater = (() => {
 
     $('btnAutoLevels').addEventListener('click', () => {
       if (!ImagePipeline.getSource()) return;
-      const auto = ImagePipeline.computeAutoLevels();
-      const adj = getActiveEditTarget(appState).adjust;
-      adj.black = auto.black; adj.white = auto.white;
+      const tgt = getActiveEditTarget(appState);
+      const srcImg = tgt.isWbPanel ? ImagePipeline.getWbSource(tgt.panel.id) : ImagePipeline.getSource();
+      const auto = srcImg ? ImagePipeline.computeAutoLevelsForImage(srcImg) : ImagePipeline.computeAutoLevels();
+      tgt.adjust.black = auto.black; tgt.adjust.white = auto.white;
       syncAdjustUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('autoLevels'));
     });
     $('btnResetAdjust').addEventListener('click', () => {
@@ -11961,9 +12216,31 @@ const AutoUpdater = (() => {
       });
     });
 
+    // --- PHYSICAL PRINT WIDTH (mm) & CANVAS MARGIN CONTROLS ---
+    const applyPhysicalWidthMm = (val, pushHist = false) => {
+      const mm = Math.max(25, Math.min(180, parseInt(val, 10) || 65));
+      if (appState.wbStack.enabled) {
+        appState.wbStack.targetWidthMm = mm;
+        syncWbStackUI();
+      } else {
+        appState.layout.printWidthMm = mm;
+      }
+      syncAdjustUI();
+      requestDraw();
+      if (pushHist) {
+        fitView();
+        HistoryManager.push(appState, t('printWidthMm'));
+      }
+    };
+    $('slPrintWidthMm').addEventListener('input', (e) => applyPhysicalWidthMm(e.target.value, false));
+    $('slPrintWidthMm').addEventListener('change', () => { HistoryManager.push(appState, t('printWidthMm')); fitView(); });
+    document.querySelectorAll('#printWidthPresets .btn[data-pw]').forEach(btn => {
+      btn.addEventListener('click', () => applyPhysicalWidthMm(btn.dataset.pw, true));
+    });
+
     $('slExtraPad').addEventListener('input', (e) => {
-      appState.layout.extraPadding = parseInt(e.target.value) || 0;
-      $('valExtraPad').textContent = appState.layout.extraPadding + 'px';
+      appState.layout.extraPadding = parseFloat(e.target.value) || 0;
+      $('valExtraPad').textContent = appState.layout.extraPadding + ' pt';
       requestDraw();
     });
     $('slExtraPad').addEventListener('change', () => HistoryManager.push(appState));
@@ -11971,22 +12248,22 @@ const AutoUpdater = (() => {
     ['T', 'B', 'L', 'R'].forEach((k, idx) => {
       const prop = ['marginTop', 'marginBottom', 'marginLeft', 'marginRight'][idx];
       $('numMargin' + k).addEventListener('input', (e) => {
-        appState.layout[prop] = Math.max(0, parseInt(e.target.value) || 0);
+        appState.layout[prop] = Math.max(0, parseFloat(e.target.value) || 0);
         requestDraw();
       });
       $('numMargin' + k).addEventListener('change', () => HistoryManager.push(appState));
     });
 
     $('btnPadExpand').addEventListener('click', () => {
-      appState.layout.marginTop += 30; appState.layout.marginBottom += 30;
-      appState.layout.marginLeft += 30; appState.layout.marginRight += 30;
+      appState.layout.marginTop += 10; appState.layout.marginBottom += 10;
+      appState.layout.marginLeft += 10; appState.layout.marginRight += 10;
       syncAdjustUI(); requestDraw(); HistoryManager.push(appState);
     });
     $('btnPadShrink').addEventListener('click', () => {
-      appState.layout.marginTop = Math.max(0, appState.layout.marginTop - 20);
-      appState.layout.marginBottom = Math.max(0, appState.layout.marginBottom - 20);
-      appState.layout.marginLeft = Math.max(0, appState.layout.marginLeft - 20);
-      appState.layout.marginRight = Math.max(0, appState.layout.marginRight - 20);
+      appState.layout.marginTop = Math.max(0, appState.layout.marginTop - 6);
+      appState.layout.marginBottom = Math.max(0, appState.layout.marginBottom - 6);
+      appState.layout.marginLeft = Math.max(0, appState.layout.marginLeft - 6);
+      appState.layout.marginRight = Math.max(0, appState.layout.marginRight - 6);
       syncAdjustUI(); requestDraw(); HistoryManager.push(appState);
     });
     $('btnFitAllManual').addEventListener('click', () => {
@@ -12003,7 +12280,7 @@ const AutoUpdater = (() => {
     document.querySelectorAll('#bgModeSeg .seg-btn').forEach(btn => {
       btn.addEventListener('click', () => { applyBgColor(btn.dataset.bg, true); syncAllUI(); requestDraw(); });
     });
-    $('slBorderWidth').addEventListener('input', (e) => { appState.layout.borderWidth = parseFloat(e.target.value); $('valBorderWidth').textContent = appState.layout.borderWidth + 'px'; requestDraw(); });
+    $('slBorderWidth').addEventListener('input', (e) => { appState.layout.borderWidth = parseFloat(e.target.value); $('valBorderWidth').textContent = Number(appState.layout.borderWidth).toFixed(2).replace(/\.00$/, '') + ' pt'; requestDraw(); });
     $('clrBorder').addEventListener('input', (e) => { appState.layout.borderColor = e.target.value; requestDraw(); });
     $('selFont').addEventListener('change', (e) => { appState.layout.fontFamily = e.target.value; requestDraw(); });
 
@@ -12022,14 +12299,19 @@ const AutoUpdater = (() => {
     $('wbPanelFileInput').addEventListener('change', (e) => { if (e.target.files?.length) addWbPanelFiles(e.target.files); e.target.value = ''; });
     $('btnWbDemo').addEventListener('click', () => loadDemo('wbstack'));
     $('slWbWidth').addEventListener('input', (e) => {
-      appState.wbStack.targetWidth = parseInt(e.target.value, 10) || 440;
-      $('valWbWidth').textContent = appState.wbStack.targetWidth + 'px';
-      syncWbStackUI(); requestDraw();
+      appState.wbStack.targetWidthMm = parseInt(e.target.value, 10) || 45;
+      syncWbStackUI(); syncAdjustUI(); requestDraw();
     });
-    $('slWbWidth').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+    $('slWbWidth').addEventListener('change', () => { HistoryManager.push(appState, t('wbStackTab')); fitView(); });
+    document.querySelectorAll('#wbWidthPresets .btn[data-wbw]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.wbStack.targetWidthMm = parseInt(btn.dataset.wbw, 10) || 45;
+        syncWbStackUI(); syncAdjustUI(); requestDraw(); fitView(); HistoryManager.push(appState, t('wbStackTab'));
+      });
+    });
     $('slWbGap').addEventListener('input', (e) => {
-      appState.wbStack.gap = parseInt(e.target.value, 10) || 0;
-      $('valWbGap').textContent = appState.wbStack.gap + 'px';
+      appState.wbStack.gap = parseFloat(e.target.value) || 0;
+      $('valWbGap').textContent = appState.wbStack.gap + ' pt';
       requestDraw();
     });
     $('slWbGap').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
@@ -12040,8 +12322,8 @@ const AutoUpdater = (() => {
       syncWbStackUI(); HistoryManager.push(appState, t('wbStackTab')); requestDraw();
     });
     $('slWbTitleFs').addEventListener('input', (e) => {
-      appState.wbStack.titleFontSize = parseInt(e.target.value, 10) || 16;
-      $('valWbTitleFs').textContent = appState.wbStack.titleFontSize + 'px';
+      appState.wbStack.titleFontSize = parseFloat(e.target.value) || 7;
+      $('valWbTitleFs').textContent = appState.wbStack.titleFontSize + ' pt';
       requestDraw();
     });
     $('slWbTitleFs').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
@@ -12050,14 +12332,14 @@ const AutoUpdater = (() => {
       HistoryManager.push(appState, t('wbStackTab')); requestDraw();
     });
     $('slWbTitleOx').addEventListener('input', (e) => {
-      appState.wbStack.titleOffsetX = parseInt(e.target.value, 10) || 0;
-      $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'px';
+      appState.wbStack.titleOffsetX = parseFloat(e.target.value) || 0;
+      $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'pt';
       requestDraw();
     });
     $('slWbTitleOx').addEventListener('change', () => HistoryManager.push(appState, t('histWbTitlePos')));
     $('slWbTitleOy').addEventListener('input', (e) => {
-      appState.wbStack.titleOffsetY = parseInt(e.target.value, 10) || 0;
-      $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'px';
+      appState.wbStack.titleOffsetY = parseFloat(e.target.value) || 0;
+      $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'pt';
       requestDraw();
     });
     $('slWbTitleOy').addEventListener('change', () => HistoryManager.push(appState, t('histWbTitlePos')));
@@ -12097,7 +12379,7 @@ const AutoUpdater = (() => {
     $('btnMcDemo').addEventListener('click', () => loadDemo('multichannel'));
     $('selMcLayout').addEventListener('change', (e) => { appState.multichannel.layout = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState); fitView(); });
     $('selMcBlend').addEventListener('change', (e) => { appState.multichannel.blend = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState); });
-    $('slMcGap').addEventListener('input', (e) => { appState.multichannel.gap = parseInt(e.target.value) || 0; $('valMcGap').textContent = appState.multichannel.gap + 'px'; requestDraw(); });
+    $('slMcGap').addEventListener('input', (e) => { appState.multichannel.gap = parseFloat(e.target.value) || 0; $('valMcGap').textContent = appState.multichannel.gap + ' pt'; requestDraw(); });
     $('slMcGap').addEventListener('change', () => HistoryManager.push(appState));
     $('chkMcShowMerge').addEventListener('change', (e) => { appState.multichannel.showMerge = e.target.checked; reprocessAndDraw(true); HistoryManager.push(appState); fitView(); });
     $('chkMcShowTitles').addEventListener('change', (e) => { appState.multichannel.showTitles = e.target.checked; requestDraw(); HistoryManager.push(appState); });
@@ -12194,8 +12476,8 @@ const AutoUpdater = (() => {
     document.querySelectorAll('#laneAngleSeg .seg-btn').forEach(btn => btn.addEventListener('click', () => {
       appState.lanes.angle = parseInt(btn.dataset.angle); syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
     }));
-    $('slLaneFont').addEventListener('input', (e) => { appState.lanes.fontSize = parseInt(e.target.value); $('valLaneFont').textContent = appState.lanes.fontSize + 'px'; requestDraw(); });
-    $('slLaneOffsetY').addEventListener('input', (e) => { appState.lanes.offsetY = parseInt(e.target.value) || 0; $('valLaneOffsetY').textContent = appState.lanes.offsetY + 'px'; requestDraw(); });
+    $('slLaneFont').addEventListener('input', (e) => { appState.lanes.fontSize = parseFloat(e.target.value) || 7; $('valLaneFont').textContent = appState.lanes.fontSize + ' pt'; requestDraw(); });
+    $('slLaneOffsetY').addEventListener('input', (e) => { appState.lanes.offsetY = parseFloat(e.target.value) || 0; $('valLaneOffsetY').textContent = appState.lanes.offsetY + 'pt'; requestDraw(); });
     $('slLaneOffsetY').addEventListener('change', () => HistoryManager.push(appState));
     $('chkLaneBold').addEventListener('change', (e) => { appState.lanes.bold = e.target.checked; requestDraw(); });
 
@@ -12289,11 +12571,11 @@ const AutoUpdater = (() => {
       ];
       syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
     });
-    $('slMxFont').addEventListener('input', (e) => { appState.matrix.fontSize = parseInt(e.target.value) || 13; $('valMxFont').textContent = appState.matrix.fontSize + 'px'; requestDraw(); });
-    $('slMxRowH').addEventListener('input', (e) => { appState.matrix.rowHeight = parseInt(e.target.value) || 22; $('valMxRowH').textContent = appState.matrix.rowHeight + 'px'; requestDraw(); });
-    $('slMxOffsetY').addEventListener('input', (e) => { appState.matrix.offsetY = parseInt(e.target.value) || 0; $('valMxOffsetY').textContent = appState.matrix.offsetY + 'px'; requestDraw(); });
+    $('slMxFont').addEventListener('input', (e) => { appState.matrix.fontSize = parseFloat(e.target.value) || 7; $('valMxFont').textContent = appState.matrix.fontSize + 'pt'; requestDraw(); });
+    $('slMxRowH').addEventListener('input', (e) => { appState.matrix.rowHeight = parseFloat(e.target.value) || 10; $('valMxRowH').textContent = appState.matrix.rowHeight + 'pt'; requestDraw(); });
+    $('slMxOffsetY').addEventListener('input', (e) => { appState.matrix.offsetY = parseFloat(e.target.value) || 0; $('valMxOffsetY').textContent = appState.matrix.offsetY + 'pt'; requestDraw(); });
     $('slMxOffsetY').addEventListener('change', () => HistoryManager.push(appState));
-    $('slMxTitleX').addEventListener('input', (e) => { appState.matrix.titleOffsetX = parseInt(e.target.value) || 0; $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'px'; requestDraw(); });
+    $('slMxTitleX').addEventListener('input', (e) => { appState.matrix.titleOffsetX = parseFloat(e.target.value) || 0; $('valMxTitleX').textContent = appState.matrix.titleOffsetX + 'pt'; requestDraw(); });
     $('slMxTitleX').addEventListener('change', () => HistoryManager.push(appState));
     $('btnResetMxPos').addEventListener('click', () => { appState.matrix.offsetY = 0; appState.matrix.titleOffsetX = 0; syncAnnotateUI(); HistoryManager.push(appState); requestDraw(); });
     $('chkMxDivider').addEventListener('change', (e) => { appState.matrix.showDivider = e.target.checked; HistoryManager.push(appState); requestDraw(); });
@@ -12301,7 +12583,7 @@ const AutoUpdater = (() => {
     $('selMxAlign').addEventListener('change', (e) => { appState.matrix.titleAlign = e.target.value; HistoryManager.push(appState); requestDraw(); });
     $('btnAddBracket').addEventListener('click', () => {
       appState.lanes.enabled = true;
-      appState.brackets.push({ id: uid('br'), startLane: 0, endLane: Math.min(appState.lanes.count - 1, 2), label: 'Group ' + (appState.brackets.length + 1), rowLevel: 0, color: appState.layout.textColor || '#111111', fontSize: 12 });
+      appState.brackets.push({ id: uid('br'), startLane: 0, endLane: Math.min(appState.lanes.count - 1, 2), label: 'Group ' + (appState.brackets.length + 1), rowLevel: 0, color: appState.layout.textColor || '#111111', fontSize: 7 });
       syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
     });
     // --- MARKER REFERENCE PHOTO OVERLAY CONTROLS (Feature 1) ---
@@ -12358,7 +12640,7 @@ const AutoUpdater = (() => {
       const logMax = Math.log10(Math.max(...p.bands)), logMin = Math.log10(Math.min(...p.bands));
       const mk = {
         id: uid('mk'), side: defaultSide, unit: p.unit, presetName: defaultPreset,
-        fontSize: 13, tickLength: 7, color: appState.layout.textColor || '#111111', showUnitHeader: true,
+        fontSize: 7, tickLength: 3, color: appState.layout.textColor || '#111111', showUnitHeader: true,
         bands: p.bands.map(v => ({ id: uid('mb'), value: v, label: String(v), y: +(0.15 + ((logMax - Math.log10(v)) / (logMax - logMin)) * 0.70).toFixed(4) }))
       };
       mkList.push(mk); uiState.activeMarkerId = mk.id;

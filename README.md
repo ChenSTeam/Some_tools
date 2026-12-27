@@ -14,7 +14,7 @@ A collection of lightweight, **pure client-side, single-file, zero-dependency** 
 
 | Tool | Version | Description | Links |
 | :--- | :---: | :--- | :--- |
-| **GelTool** | `v1.0.0` | Universal gel electrophoresis, Multi-WB stack collage & multi-channel fluorescence studio for DNA agarose gels, SDS-PAGE, and Western blots. Supports 8/16/32-bit TIFF, Multi-WB vertical collages with zero-distortion uniform cropping, Marker reference photo overlay calibration, fluorescence merge/collage, unified lane alignment, 3-mode treatment matrices (`± / Aa / ◢`), crop-locked Marker rulers, MW/bp estimation, Bio-Rad-style multi-band densitometry, Photoshop-style edit history, editable vector PDF/SVG export, and one-click Copy-to-Illustrator (AI). | [Docs](./GelTool/README.md) · [GelTool.html](./GelTool/GelTool.html) |
+| **GelTool** | `v1.0.0` | Universal gel electrophoresis, Multi-WB stack collage & multi-channel fluorescence studio for DNA agarose gels, SDS-PAGE, and Western blots. Features true physical print sizing (`mm` width presets + `7 pt` default typography), 8/16/32-bit TIFF import (including LZW/PackBits/Deflate) & lossless 300/600 DPI `.tif` export, Multi-WB vertical collages with zero-distortion uniform cropping, Marker reference photo overlay calibration, fluorescence merge/collage, unified lane alignment, 3-mode treatment matrices (`± / Aa / ◢`), crop-locked Marker rulers, MW/bp estimation, Bio-Rad-style multi-band densitometry, Photoshop-style edit history, editable vector PDF/SVG export, and one-click Copy-to-Illustrator (AI). | [Docs](./GelTool/README.md) · [GelTool.html](./GelTool/GelTool.html) |
 
 ### Usage
 
@@ -40,7 +40,7 @@ Licensed under the [MIT License](./LICENSE).
 
 | 工具 | 版本 | 简介 | 入口 |
 | :--- | :---: | :--- | :--- |
-| **GelTool** | `v1.0.0` | 通用胶图、WB 多条带拼图与多通道荧光处理工坊：适用于 DNA 胶、SDS-PAGE 与 Western Blot。支持原生 8/16/32-bit TIFF、WB 多条带垂直拼板与无拉伸统一裁剪、Marker 对齐参考照叠加校准、荧光多通道合并、统一泳道对齐、三模式实验处理矩阵（`± / Aa / ◢`）、裁剪锁定的 Marker 标尺、分子量估算、类 Bio-Rad 单框多条带灰度定量、PS 风格编辑历史、可编辑矢量 PDF / 分层 SVG 导出及一键复制到 Illustrator (AI)。 | [使用说明](./GelTool/README.md) · [GelTool.html](./GelTool/GelTool.html) |
+| **GelTool** | `v1.0.0` | 通用胶图、WB 多条带拼图与多通道荧光处理工坊：适用于 DNA 胶、SDS-PAGE 与 Western Blot。采用真实出版物理尺寸（`mm` 宽度预设 + 默认 `7 pt` 字号），支持 8/16/32-bit TIFF 导入（含 LZW/PackBits/Deflate）与 300/600 DPI 无损 `.tif` 导出、WB 多条带垂直拼板与无拉伸统一裁剪、Marker 对齐参考照叠加校准、荧光多通道合并、统一泳道对齐、三模式实验处理矩阵（`± / Aa / ◢`）、裁剪锁定的 Marker 标尺、分子量估算、类 Bio-Rad 单框多条带灰度定量、PS 风格编辑历史、可编辑矢量 PDF / 分层 SVG 导出及一键复制到 Illustrator (AI)。 | [使用说明](./GelTool/README.md) · [GelTool.html](./GelTool/GelTool.html) |
 
 ### 使用方式
 
