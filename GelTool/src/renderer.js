@@ -11,8 +11,15 @@ const GelRenderer = (() => {
     return _mCtx.measureText(text).width;
   }
 
-  // Build active panel list (1 panel for single gel, or N panels for Multi-Channel Collage)
+  // Build active panel list (WB Multi-Blot Stack, Multi-Channel Fluorescence Collage, or Single Gel)
   function getPanelDescriptors(gelCanvas, state, isCropMode = false) {
+    const wb = state.wbStack;
+    if (!isCropMode && wb && wb.enabled && Array.isArray(wb.panels) && wb.panels.length > 0) {
+      const panels = ImagePipeline.getWbPanels();
+      if (panels && panels.length > 0) {
+        return { isCollage: true, mode: 'wbStack', panels };
+      }
+    }
     const mc = state.multichannel;
     if (!isCropMode && mc && mc.enabled) {
       const panels = ImagePipeline.getMcPanels();
@@ -23,7 +30,11 @@ const GelRenderer = (() => {
     return {
       isCollage: false,
       mode: 'single',
-      panels: [{ id: 'main', title: '', color: '#ffffff', canvas: gelCanvas, isMerge: false }]
+      panels: [{
+        id: 'main', title: '', color: '#ffffff', canvas: gelCanvas, isMerge: false,
+        markerRef: state.markerRef || null,
+        markerRefCanvas: (typeof ImagePipeline.getMainMarkerRefCanvas === 'function') ? ImagePipeline.getMainMarkerRefCanvas() : null
+      }]
     };
   }
 
@@ -31,6 +42,64 @@ const GelRenderer = (() => {
   function computePanelsBlock(gelCanvas, state, isCropMode = false) {
     const desc = getPanelDescriptors(gelCanvas, state, isCropMode);
     const panels = desc.panels;
+    const rects = [];
+
+    if (desc.mode === 'wbStack') {
+      const wb = state.wbStack;
+      const uW = Math.max(160, Math.min(1200, wb.targetWidth || 460));
+      const gap = Math.max(0, wb.gap ?? 18);
+      const titlePos = wb.titlePos || 'bottom';
+      const titleFs = wb.titleFontSize || 15;
+      const titleBold = !!wb.titleBold;
+      const showTitles = titlePos !== 'none';
+      const topH = (showTitles && titlePos === 'top') ? (titleFs + 8) : 0;
+      const botH = (showTitles && titlePos === 'bottom') ? (titleFs + 10) : 0;
+      const tOffX = wb.titleOffsetX || 0;
+      const tOffY = wb.titleOffsetY || 0;
+
+      let cursorY = 0;
+      panels.forEach((p, idx) => {
+        const aspect = p.canvas.height / Math.max(1, p.canvas.width);
+        const rh = Math.max(24, Math.round(uW * aspect));
+        const ry = cursorY + topH;
+        let titleX = uW / 2, titleY = null, titleAlign = 'center', titleBaseline = 'bottom';
+        if (showTitles && p.title) {
+          if (titlePos === 'bottom') {
+            titleX = uW / 2 + tOffX; titleY = ry + rh + 6 + tOffY; titleAlign = 'center'; titleBaseline = 'top';
+          } else if (titlePos === 'top') {
+            titleX = uW / 2 + tOffX; titleY = ry - 5 + tOffY; titleAlign = 'center'; titleBaseline = 'bottom';
+          } else if (titlePos === 'left') {
+            titleX = -12 + tOffX; titleY = ry + rh / 2 + tOffY; titleAlign = 'right'; titleBaseline = 'middle';
+          } else if (titlePos === 'right') {
+            titleX = uW + 12 + tOffX; titleY = ry + rh / 2 + tOffY; titleAlign = 'left'; titleBaseline = 'middle';
+          }
+        }
+        rects.push({
+          ...p,
+          rx: 0, ry, rw: uW, rh,
+          titleX, titleY, titleAlign, titleBaseline,
+          isWbPanel: true,
+          panelMarkers: p.markers || []
+        });
+        cursorY = ry + rh + botH + (idx < panels.length - 1 ? gap : 0);
+      });
+
+      return {
+        isCollage: true,
+        mode: 'wbStack',
+        showTitles,
+        titlePos,
+        titleFs,
+        titleBold,
+        titleBarH: topH,
+        panelW: uW,
+        panelH: rects[0] ? rects[0].rh : 120,
+        blockW: uW,
+        blockH: Math.max(40, cursorY),
+        rects
+      };
+    }
+
     const mc = state.multichannel;
     const gap = desc.isCollage ? (mc.gap ?? 18) : 0;
     const showTitles = desc.isCollage && mc.showTitles;
@@ -39,7 +108,6 @@ const GelRenderer = (() => {
 
     const pW = panels[0].canvas.width;
     const pH = panels[0].canvas.height;
-    const rects = [];
     let blockW = pW, blockH = pH;
 
     if (!desc.isCollage || desc.mode === 'merge') {
@@ -60,7 +128,6 @@ const GelRenderer = (() => {
       blockW = pW;
       blockH = panels.length * (pH + titleBarH) + (panels.length - 1) * gap;
     } else {
-      // 2x2 Grid
       const cols = Math.min(2, panels.length);
       const rows = Math.ceil(panels.length / cols);
       panels.forEach((p, idx) => {
@@ -79,6 +146,7 @@ const GelRenderer = (() => {
       mode: desc.mode,
       showTitles,
       titleFs,
+      titleBold: true,
       titleBarH,
       panelW: pW,
       panelH: pH,
@@ -88,15 +156,94 @@ const GelRenderer = (() => {
     };
   }
 
+  function drawMarkerRefOverlay(ctx, refCanvas, mr, px, py, pw, ph, isExport) {
+    if (!refCanvas || !mr || !mr.enabled) return;
+    if (isExport && mr.hideOnExport !== false) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px, py, pw, ph);
+    ctx.clip();
+    ctx.globalAlpha = Math.max(0, Math.min(1, mr.opacity ?? 0.45));
+    ctx.globalCompositeOperation = mr.blend || 'multiply';
+    ctx.drawImage(refCanvas, px + (mr.offsetX || 0), py + (mr.offsetY || 0), pw, ph);
+    ctx.restore();
+  }
+
+  function compositePanelWithMarkerRef(p, isExport) {
+    const mr = p.markerRef;
+    const refCvs = p.markerRefCanvas;
+    if (!refCvs || !mr || !mr.enabled || (isExport && mr.hideOnExport !== false)) {
+      return p.canvas;
+    }
+    const out = document.createElement('canvas');
+    out.width = p.canvas.width;
+    out.height = p.canvas.height;
+    const octx = out.getContext('2d');
+    octx.drawImage(p.canvas, 0, 0);
+    const sx = p.canvas.width / Math.max(1, p.rw || p.canvas.width);
+    const sy = p.canvas.height / Math.max(1, p.rh || p.canvas.height);
+    octx.save();
+    octx.globalAlpha = Math.max(0, Math.min(1, mr.opacity ?? 0.45));
+    octx.globalCompositeOperation = mr.blend || 'multiply';
+    octx.drawImage(refCvs, (mr.offsetX || 0) * sx, (mr.offsetY || 0) * sy, out.width, out.height);
+    octx.restore();
+    return out;
+  }
+
   function resolvePointerGeom(an, gelX, gelY, gelW, gelH) {
     const x1 = gelX + an.x * gelW;
     const y1 = gelY + an.y * gelH;
     const x2 = gelX + (an.x2 ?? (an.x + 0.15)) * gelW;
     const rawY2 = gelY + (an.y2 ?? an.y) * gelH;
-    // Snap horizontally when within 4px for crisp publication alignment
     const y2 = Math.abs(rawY2 - y1) < 4 ? y1 : rawY2;
     const onRight = x2 >= x1;
     return { tipX: x1, tipY: y1, tailX: x2, tailY: y2, onRight };
+  }
+
+  // Fit matrix cell text cleanly within lane width so long numbers/Chinese labels never overlap
+  function fitCellFontSize(text, baseFs, bold, maxW, fontFam) {
+    if (!text || !maxW || maxW <= 0) return baseFs;
+    const w0 = measureTextW(text, `${bold ? 'bold ' : ''}${baseFs}px ${fontFam}`);
+    if (w0 <= maxW) return baseFs;
+    return Math.max(8, Math.floor((baseFs * maxW / w0) * 10) / 10);
+  }
+
+  // Compute exact vector polygon points for a Concentration / Time Wedge row (◢ or ◣)
+  function computeWedgeGeom(row, tp, laneXs, gelX, ry, rh) {
+    const n = laneXs.length;
+    if (!n) return null;
+    const i0 = Math.max(0, Math.min(n - 1, Number(row.wedgeStart ?? 0)));
+    const i1 = Math.max(0, Math.min(n - 1, Number(row.wedgeEnd ?? (n - 1))));
+    const lo = Math.min(i0, i1), hi = Math.max(i0, i1);
+    const laneStep = n > 1 ? Math.abs(laneXs[Math.min(n - 1, lo + 1)] - laneXs[lo]) * tp.rw : tp.rw * 0.25;
+    const padHalf = Math.min(laneStep * 0.34, 22);
+    const x0 = gelX + tp.rx + Math.min(laneXs[lo], laneXs[hi]) * tp.rw - padHalf;
+    const x1 = gelX + tp.rx + Math.max(laneXs[lo], laneXs[hi]) * tp.rw + padHalf;
+    const triH = Math.max(7, Math.min(rh * 0.58, 15));
+    const yBot = ry + triH * 0.48;
+    const yTop = ry - triH * 0.52;
+    const isDesc = row.wedgeDir === 'desc';
+    const pts = isDesc
+      ? [[x0, yTop], [x1, yBot], [x0, yBot]]
+      : [[x0, yBot], [x1, yTop], [x1, yBot]];
+    return { x0, x1, yTop, yBot, pts, outline: row.wedgeStyle === 'outline' };
+  }
+
+  // Prevent left-side Marker unit header (e.g. "kDa") from overlapping the bottom row title of Treatment Matrix
+  function getTopCursorStartOffset(block, state) {
+    const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
+    const lanePos = state.lanes.position || 'belowMatrix';
+    if (!hasMatrix || (state.lanes.enabled && lanePos === 'belowMatrix')) return 10;
+    const topMks = block.mode === 'wbStack'
+      ? (block.rects[0]?.panelMarkers || [])
+      : (state.markers || []);
+    let maxLeftUnitFs = 0;
+    for (const mk of topMks) {
+      if (mk.side !== 'right' && mk.showUnitHeader && mk.unit) {
+        maxLeftUnitFs = Math.max(maxLeftUnitFs, mk.fontSize || 13);
+      }
+    }
+    return maxLeftUnitFs > 0 ? (10 + maxLeftUnitFs + 5) : 10;
   }
 
   // Compute exact unclipped margins by measuring EVERY rendered text & annotation bounding box!
@@ -104,7 +251,7 @@ const GelRenderer = (() => {
     const gelW = block.blockW;
     const gelH = block.blockH;
     const pad = Math.max(0, state.layout.extraPadding ?? 16);
-    const fontFam = state.layout.fontFamily || 'Arial, Helvetica, sans-serif';
+    const fontFam = resolveRenderFont(state.layout.fontFamily);
     const laneXs = getLanePositions(state.lanes);
 
     // Track bounding box relative to gel block origin (0, 0) .. (gelW, gelH)
@@ -119,16 +266,28 @@ const GelRenderer = (() => {
     const bw = state.layout.borderWidth || 0;
     if (bw > 0) expand(-bw, -bw, gelW + bw, gelH + bw);
 
-    // Multi-channel panel titles
+    // Multi-channel / WB Stack panel titles
     if (block.showTitles) {
-      const mcOffY = state.multichannel?.titleOffsetY || 0;
-      const tFont = `bold ${block.titleFs}px ${fontFam}`;
-      for (const p of block.rects) {
-        if (!p.title || p.titleY === null) continue;
-        const tw = measureTextW(p.title, tFont);
-        const cx = p.rx + p.rw / 2;
-        const ty = p.titleY + mcOffY;
-        expand(cx - tw / 2, ty - block.titleFs - 2, cx + tw / 2, ty + 2);
+      if (block.mode === 'wbStack') {
+        const tFont = `${block.titleBold ? 'bold ' : ''}${block.titleFs}px ${fontFam}`;
+        for (const p of block.rects) {
+          if (!p.title || p.titleY === null) continue;
+          const tw = measureTextW(p.title, tFont);
+          if (p.titleAlign === 'right') expand(p.titleX - tw - 4, p.titleY - block.titleFs * 0.65, p.titleX + 2, p.titleY + block.titleFs * 0.65);
+          else if (p.titleAlign === 'left') expand(p.titleX - 2, p.titleY - block.titleFs * 0.65, p.titleX + tw + 4, p.titleY + block.titleFs * 0.65);
+          else if (p.titleBaseline === 'top') expand(p.titleX - tw / 2, p.titleY, p.titleX + tw / 2, p.titleY + block.titleFs + 4);
+          else expand(p.titleX - tw / 2, p.titleY - block.titleFs - 4, p.titleX + tw / 2, p.titleY + 2);
+        }
+      } else {
+        const mcOffY = state.multichannel?.titleOffsetY || 0;
+        const tFont = `bold ${block.titleFs}px ${fontFam}`;
+        for (const p of block.rects) {
+          if (!p.title || p.titleY === null) continue;
+          const tw = measureTextW(p.title, tFont);
+          const cx = p.rx + p.rw / 2;
+          const ty = p.titleY + mcOffY;
+          expand(cx - tw / 2, ty - block.titleFs - 2, cx + tw / 2, ty + 2);
+        }
       }
     }
 
@@ -138,7 +297,7 @@ const GelRenderer = (() => {
 
     const lanePos = state.lanes.position || 'belowMatrix';
     const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
-    let topCursorY = -10;
+    let topCursorY = -getTopCursorStartOffset(block, state);
 
     const expandLanesBlock = (isBottom) => {
       if (!state.lanes.enabled) return;
@@ -196,13 +355,24 @@ const GelRenderer = (() => {
         const ry = topCursorY - rh / 2 + mxOffY;
         const tw = measureTextW(row.title || '', titleFont);
         expand(-12 + mxTitleOffX - tw - 6, ry - rh / 2, Math.max(0, mxTitleOffX), ry + rh / 2);
-        for (const tp of topPanels) {
-          for (let i = 0; i < state.lanes.count; i++) {
-            const val = formatMatrixCell(row.values ? row.values[i] : '');
-            if (!val) continue;
-            const vw = measureTextW(val, valFont);
-            const lx = tp.rx + laneXs[i] * tp.rw;
-            expand(lx - vw / 2, ry - rh / 2, lx + vw / 2, ry + rh / 2);
+        if (row.type === 'wedge') {
+          for (const tp of topPanels) {
+            const wg = computeWedgeGeom(row, tp, laneXs, 0, ry, rh);
+            if (wg) expand(wg.x0 - 2, ry - rh / 2, wg.x1 + 2, ry + rh / 2);
+          }
+        } else {
+          for (const tp of topPanels) {
+            const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
+            const maxCellW = Math.max(24, laneStep * 0.92);
+            for (let i = 0; i < state.lanes.count; i++) {
+              const val = formatMatrixCell(row.values ? row.values[i] : '');
+              if (!val) continue;
+              const isSym = val === '+' || val === '−';
+              const effFs = fitCellFontSize(val, isSym ? mfs + 1 : mfs, isSym, maxCellW, fontFam);
+              const vw = measureTextW(val, `${isSym ? 'bold ' : ''}${effFs}px ${fontFam}`);
+              const lx = tp.rx + laneXs[i] * tp.rw;
+              expand(lx - vw / 2, ry - rh / 2, lx + vw / 2, ry + rh / 2);
+            }
           }
         }
         topCursorY -= rh;
@@ -243,33 +413,51 @@ const GelRenderer = (() => {
       }
     }
 
-    // 4. Marker Rulers (Left / Right)
-    const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
-    for (const mk of state.markers) {
-      const isRight = mk.side === 'right';
-      const sign = isRight ? 1 : -1;
-      const edgeX = (isRight ? gelW : 0) + sign * (mk.offsetX || 0);
-      const tickLen = mk.tickLength || 7;
-      const fs = mk.fontSize || 13;
-      const fontSpec = `bold ${fs}px ${fontFam}`;
+    // 4. Marker Rulers (Left / Right) — per-panel in WB Stack mode, or shared in single/MC mode
+    const expandMarkerList = (mkList, panelsForMk, showUnitAllowed) => {
+      for (const mk of mkList) {
+        const isRight = mk.side === 'right';
+        const sign = isRight ? 1 : -1;
+        const edgeX = (isRight ? gelW : 0) + sign * (mk.offsetX || 0);
+        const tickLen = mk.tickLength || 7;
+        const fs = mk.fontSize || 13;
+        const fontSpec = `bold ${fs}px ${fontFam}`;
 
-      if (mk.showUnitHeader && mk.unit) {
-        const uw = measureTextW(`(${mk.unit})`, fontSpec);
-        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = markerPanels[0].ry - 6 + (mk.unitOffsetY || 0);
-        if (isRight) expand(Math.min(edgeX, ux), uy - fs - 4, ux + uw + 4, uy + 4);
-        else expand(ux - uw - 4, uy - fs - 4, Math.max(edgeX, ux), uy + 4);
-      }
+        if (showUnitAllowed && mk.showUnitHeader && mk.unit) {
+          const unitTxt = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
+          const uw = measureTextW(unitTxt, fontSpec);
+          const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
+          const uy = panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+          if (isRight) expand(Math.min(edgeX, ux), uy - fs - 4, ux + uw + 4, uy + 4);
+          else expand(ux - uw - 4, uy - fs - 4, Math.max(edgeX, ux), uy + 4);
+        }
 
-      for (const mp of markerPanels) {
-        for (const b of mk.bands) {
-          if (b.y < -0.005 || b.y > 1.005) continue;
-          const by = mp.ry + b.y * mp.rh;
-          const bwTxt = measureTextW(b.label || String(b.value), fontSpec);
-          if (isRight) expand(Math.min(gelW, edgeX), by - fs * 0.65, edgeX + tickLen + 5 + bwTxt + 4, by + fs * 0.65);
-          else expand(edgeX - tickLen - 5 - bwTxt - 4, by - fs * 0.65, Math.max(0, edgeX), by + fs * 0.65);
+        for (const mp of panelsForMk) {
+          for (const b of mk.bands) {
+            if (b.y < -0.005 || b.y > 1.005) continue;
+            const by = mp.ry + b.y * mp.rh;
+            const bwTxt = measureTextW(b.label || String(b.value), fontSpec);
+            if (isRight) expand(Math.min(gelW, edgeX), by - fs * 0.65, edgeX + tickLen + 5 + bwTxt + 4, by + fs * 0.65);
+            else expand(edgeX - tickLen - 5 - bwTxt - 4, by - fs * 0.65, Math.max(0, edgeX), by + fs * 0.65);
+          }
         }
       }
+    };
+
+    if (block.mode === 'wbStack') {
+      const unitShownSide = { left: false, right: false };
+      const topOnly = state.wbStack.unitTopOnly !== false;
+      for (const mp of block.rects) {
+        const mks = mp.panelMarkers || [];
+        for (const mk of mks) {
+          const allowUnit = !topOnly || !unitShownSide[mk.side || 'left'];
+          expandMarkerList([mk], [mp], allowUnit);
+          if (allowUnit && mk.showUnitHeader && mk.unit) unitShownSide[mk.side || 'left'] = true;
+        }
+      }
+    } else {
+      const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
+      expandMarkerList(state.markers, markerPanels, true);
     }
 
     // 5. ALL Free Annotations (never clip arrows, text, pointers, triangles, boxes!)
@@ -361,7 +549,7 @@ const GelRenderer = (() => {
     const isCropMode = !isExport && opts.tool === 'crop';
     const layout = computeLayout(gelCanvas, state, isCropMode);
     const { block, gelX, gelY, gelW, gelH, totalW, totalH } = layout;
-    const fontFam = state.layout.fontFamily || 'Arial, Helvetica, sans-serif';
+    const fontFam = resolveRenderFont(state.layout.fontFamily);
     const defaultTextColor = state.layout.textColor || (state.layout.bgColor === '#000000' ? '#ffffff' : '#111111');
 
     // 1. Canvas Background
@@ -397,32 +585,55 @@ const GelRenderer = (() => {
       ctx.fillText('EDITED', gelX + gelW - 38, gelY + 18);
       ctx.restore();
     } else {
+      layout.wbPanelHitBoxes = [];
+      layout.wbTitleHitBoxes = [];
       for (const p of block.rects) {
         const px = gelX + p.rx;
         const py = gelY + p.ry;
         ctx.drawImage(p.canvas, px, py, p.rw, p.rh);
 
-        // Panel title (Multi-Channel Collage)
+        // Marker Reference Photo Overlay (Feature 1 — auto-hidden on export unless unchecked!)
+        drawMarkerRefOverlay(ctx, p.markerRefCanvas, p.markerRef, px, py, p.rw, p.rh, isExport);
+
+        // Panel title (WB Stack OR Multi-Channel Collage)
         if (block.showTitles && p.title && p.titleY !== null) {
-          const mcOffY = state.multichannel?.titleOffsetY || 0;
-          const titleDrawY = gelY + p.titleY + mcOffY;
-          ctx.save();
-          ctx.font = `bold ${block.titleFs}px ${fontFam}`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'bottom';
-          const titleCol = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
-          ctx.fillStyle = titleCol;
-          ctx.fillText(p.title, px + p.rw / 2, titleDrawY);
-          if (!isExport) {
-            const tw = ctx.measureText(p.title).width;
-            if (!layout.mcTitleHitBoxes) layout.mcTitleHitBoxes = [];
-            layout.mcTitleHitBoxes.push({
-              panel: p, chId: p.id, isMerge: !!p.isMerge,
-              x: px + p.rw / 2 - tw / 2 - 5, y: titleDrawY - block.titleFs - 3,
-              w: tw + 10, h: block.titleFs + 6
-            });
+          if (block.mode === 'wbStack') {
+            const tx = gelX + p.titleX;
+            const ty = gelY + p.titleY;
+            ctx.save();
+            ctx.font = `${block.titleBold ? 'bold ' : ''}${block.titleFs}px ${fontFam}`;
+            ctx.textAlign = p.titleAlign || 'center';
+            ctx.textBaseline = p.titleBaseline || 'top';
+            ctx.fillStyle = defaultTextColor;
+            ctx.fillText(p.title, tx, ty);
+            if (!isExport) {
+              const tw = ctx.measureText(p.title).width;
+              const hx = p.titleAlign === 'right' ? (tx - tw - 4) : (p.titleAlign === 'left' ? (tx - 4) : (tx - tw / 2 - 4));
+              const hy = p.titleBaseline === 'top' ? (ty - 2) : (p.titleBaseline === 'bottom' ? (ty - block.titleFs - 2) : (ty - block.titleFs * 0.65));
+              layout.wbTitleHitBoxes.push({ panelId: p.id, x: hx, y: hy, w: tw + 8, h: block.titleFs + 6 });
+            }
+            ctx.restore();
+          } else {
+            const mcOffY = state.multichannel?.titleOffsetY || 0;
+            const titleDrawY = gelY + p.titleY + mcOffY;
+            ctx.save();
+            ctx.font = `bold ${block.titleFs}px ${fontFam}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            const titleCol = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
+            ctx.fillStyle = titleCol;
+            ctx.fillText(p.title, px + p.rw / 2, titleDrawY);
+            if (!isExport) {
+              const tw = ctx.measureText(p.title).width;
+              if (!layout.mcTitleHitBoxes) layout.mcTitleHitBoxes = [];
+              layout.mcTitleHitBoxes.push({
+                panel: p, chId: p.id, isMerge: !!p.isMerge,
+                x: px + p.rw / 2 - tw / 2 - 5, y: titleDrawY - block.titleFs - 3,
+                w: tw + 10, h: block.titleFs + 6
+              });
+            }
+            ctx.restore();
           }
-          ctx.restore();
         }
 
         // Border per panel
@@ -433,6 +644,19 @@ const GelRenderer = (() => {
           const half = state.layout.borderWidth / 2;
           ctx.strokeRect(px - half, py - half, p.rw + state.layout.borderWidth, p.rh + state.layout.borderWidth);
           ctx.restore();
+        }
+
+        // Active WB panel indicator (editor-only subtle outline + hitbox!)
+        if (!isExport && block.mode === 'wbStack') {
+          layout.wbPanelHitBoxes.push({ panelId: p.id, x: px, y: py, w: p.rw, h: p.rh });
+          if (p.id === state.wbStack.activePanelId) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.78)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 3]);
+            ctx.strokeRect(px - 3, py - 3, p.rw + 6, p.rh + 6);
+            ctx.restore();
+          }
         }
       }
     }
@@ -485,7 +709,7 @@ const GelRenderer = (() => {
     const topPanels = block.mode === 'horizontal' ? block.rects : [block.rects[0]];
     const lanePos = state.lanes.position || 'belowMatrix';
     const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
-    let topCursorY = gelY - 10;
+    let topCursorY = gelY - getTopCursorStartOffset(block, state);
     layout.laneHitBoxes = [];
     layout.matrixHitBoxes = [];
     layout.matrixTitleHitBoxes = [];
@@ -645,25 +869,49 @@ const GelRenderer = (() => {
           layout.matrixTitleHitBoxes.push({ rowIdx: ri, x: hitX, y: ry - rh / 2, w: tw + 8, h: rh });
         }
 
-        // Per-lane values (-, +, blank, or custom)
-        ctx.textAlign = 'center';
-        for (const tp of topPanels) {
-          const laneStep = laneXs.length > 1 ? (laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
-          const cellW = Math.max(20, Math.min(laneStep * 0.85, 56));
-          for (let i = 0; i < state.lanes.count; i++) {
-            const lx = gelX + tp.rx + laneXs[i] * tp.rw;
-            const rawVal = (row.values && row.values[i] !== undefined) ? row.values[i] : '';
-            const disp = formatMatrixCell(rawVal);
-
-            // Store clickable hitbox for direct canvas toggle!
-            if (!isExport && tp === topPanels[0]) {
-              layout.matrixHitBoxes.push({ rowIdx: ri, laneIdx: i, x: lx - cellW / 2, y: ry - rh / 2, w: cellW, h: rh });
+        // Per-lane values (-, +, blank, text/numbers) OR Concentration Wedge Triangle (◢ / ◣)
+        if (row.type === 'wedge') {
+          for (const tp of topPanels) {
+            const wg = computeWedgeGeom(row, tp, laneXs, gelX, ry, rh);
+            if (!wg) continue;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(wg.pts[0][0], wg.pts[0][1]);
+            ctx.lineTo(wg.pts[1][0], wg.pts[1][1]);
+            ctx.lineTo(wg.pts[2][0], wg.pts[2][1]);
+            ctx.closePath();
+            if (wg.outline) {
+              ctx.strokeStyle = defaultTextColor;
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = defaultTextColor;
+              ctx.fill();
             }
+            ctx.restore();
+          }
+        } else {
+          ctx.textAlign = 'center';
+          for (const tp of topPanels) {
+            const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
+            const cellW = Math.max(22, Math.min(laneStep * 0.88, 72));
+            const maxTextW = Math.max(24, laneStep * 0.92);
+            for (let i = 0; i < state.lanes.count; i++) {
+              const lx = gelX + tp.rx + laneXs[i] * tp.rw;
+              const rawVal = (row.values && row.values[i] !== undefined) ? row.values[i] : '';
+              const disp = formatMatrixCell(rawVal);
 
-            if (disp) {
-              const isSym = disp === '+' || disp === '−';
-              ctx.font = `${isSym ? 'bold ' : ''}${isSym ? mfs + 1 : mfs}px ${fontFam}`;
-              ctx.fillText(disp, lx, ry);
+              // Store clickable hitbox for direct canvas toggle / inline edit!
+              if (!isExport && tp === topPanels[0]) {
+                layout.matrixHitBoxes.push({ rowIdx: ri, laneIdx: i, rowType: row.type || 'symbol', x: lx - cellW / 2, y: ry - rh / 2, w: cellW, h: rh, cx: lx, cy: ry });
+              }
+
+              if (disp) {
+                const isSym = disp === '+' || disp === '−';
+                const effFs = fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+                ctx.font = `${isSym ? 'bold ' : ''}${effFs}px ${fontFam}`;
+                ctx.fillText(disp, lx, ry);
+              }
             }
           }
         }
@@ -702,9 +950,13 @@ const GelRenderer = (() => {
           const col = br.color || defaultTextColor;
           const fs = br.fontSize || 12;
           ctx.save();
-          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.moveTo(x0, by + 5); ctx.lineTo(x0, by); ctx.lineTo(x1, by); ctx.lineTo(x1, by + 5); ctx.stroke();
-          ctx.font = `bold ${fs}px ${fontFam}`;
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = br.style === 'underline' ? 1.8 : 1.6;
+          if (br.style === 'underline') {
+            ctx.beginPath(); ctx.moveTo(x0, by); ctx.lineTo(x1, by); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.moveTo(x0, by + 5); ctx.lineTo(x0, by); ctx.lineTo(x1, by); ctx.lineTo(x1, by + 5); ctx.stroke();
+          }
+          ctx.font = `${br.style === 'underline' ? '' : 'bold '}${fs}px ${fontFam}`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillText(br.label || '', (x0 + x1) / 2, by - 4);
           if (!isExport && tp === topPanels[0]) {
@@ -719,64 +971,83 @@ const GelRenderer = (() => {
       }
     }
 
-    // 7. Marker Rulers
-    const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
-    for (const mk of state.markers) {
-      const isRight = mk.side === 'right';
-      const sign = isRight ? 1 : -1;
-      const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
-      const tickLen = mk.tickLength || 7;
-      const fs = mk.fontSize || 13;
-      const col = mk.color || defaultTextColor;
+    // 7. Marker Rulers (per-panel in WB Stack mode, or shared in single/MC mode)
+    const drawMarkerSet = (mkList, panelsForMk, allowUnit) => {
+      for (const mk of mkList) {
+        const isRight = mk.side === 'right';
+        const sign = isRight ? 1 : -1;
+        const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
+        const tickLen = mk.tickLength || 7;
+        const fs = mk.fontSize || 13;
+        const col = mk.color || defaultTextColor;
 
-      ctx.save();
-      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
-      ctx.font = `bold ${fs}px ${fontFam}`;
+        ctx.save();
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
+        ctx.font = `${block.mode === 'wbStack' ? '' : 'bold '}${fs}px ${fontFam}`;
 
-      if (mk.showUnitHeader && mk.unit) {
-        const unitText = `(${mk.unit})`;
-        const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + markerPanels[0].ry - 6 + (mk.unitOffsetY || 0);
-        ctx.textAlign = isRight ? 'left' : 'right';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(unitText, ux, uy);
-        if (!isExport) {
-          const uw = ctx.measureText(unitText).width;
-          layout.markerUnitHitBoxes.push({
-            marker: mk,
-            x: isRight ? (ux - 4) : (ux - uw - 4),
-            y: uy - fs - 3,
-            w: uw + 8,
-            h: fs + 6
-          });
-        }
-      }
-
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = isRight ? 'left' : 'right';
-
-      for (const mp of markerPanels) {
-        for (const b of mk.bands) {
-          if (b.y < -0.005 || b.y > 1.005) continue;
-          const by = gelY + mp.ry + b.y * mp.rh;
-          const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
-          ctx.beginPath(); ctx.moveTo(edgeX, by); ctx.lineTo(tx, by); ctx.stroke();
-          ctx.fillText(b.label || String(b.value), isRight ? tx + 5 : tx - 5, by);
-          if (!isExport && (opts.tool === 'marker' || opts.tool === 'select')) {
-            ctx.save();
-            ctx.fillStyle = 'rgba(20, 184, 166, 0.25)';
-            ctx.beginPath(); ctx.arc(tx, by, 4, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
+        if (allowUnit && mk.showUnitHeader && mk.unit) {
+          const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
+          const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
+          const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+          ctx.textAlign = isRight ? 'left' : 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(unitText, ux, uy);
+          if (!isExport) {
+            const uw = ctx.measureText(unitText).width;
+            layout.markerUnitHitBoxes.push({
+              marker: mk,
+              x: isRight ? (ux - 4) : (ux - uw - 4),
+              y: uy - fs - 3,
+              w: uw + 8,
+              h: fs + 6
+            });
           }
         }
+
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = isRight ? 'left' : 'right';
+
+        for (const mp of panelsForMk) {
+          for (const b of mk.bands) {
+            if (b.y < -0.005 || b.y > 1.005) continue;
+            const by = gelY + mp.ry + b.y * mp.rh;
+            const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
+            ctx.beginPath(); ctx.moveTo(edgeX, by); ctx.lineTo(tx, by); ctx.stroke();
+            ctx.fillText(b.label || String(b.value), isRight ? tx + 5 : tx - 5, by);
+            if (!isExport && (opts.tool === 'marker' || opts.tool === 'select')) {
+              ctx.save();
+              ctx.fillStyle = 'rgba(20, 184, 166, 0.25)';
+              ctx.beginPath(); ctx.arc(tx, by, 4, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+        ctx.restore();
       }
-      ctx.restore();
+    };
+
+    const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
+    if (block.mode === 'wbStack') {
+      const unitShownSide = { left: false, right: false };
+      const topOnly = state.wbStack.unitTopOnly !== false;
+      for (const mp of block.rects) {
+        const mks = mp.panelMarkers || [];
+        for (const mk of mks) {
+          const allowUnit = !topOnly || !unitShownSide[mk.side || 'left'];
+          drawMarkerSet([mk], [mp], allowUnit);
+          if (allowUnit && mk.showUnitHeader && mk.unit) unitShownSide[mk.side || 'left'] = true;
+        }
+      }
+    } else {
+      drawMarkerSet(state.markers, markerPanels, true);
     }
 
     // Alignment hairline during Marker Drag
     if (!isExport && opts.activeDragGuideY !== null && opts.activeDragGuideY !== undefined) {
-      const mp0 = markerPanels[0];
-      const gy = gelY + mp0.ry + opts.activeDragGuideY * mp0.rh;
+      const guidePanel = (block.mode === 'wbStack')
+        ? (block.rects.find(r => r.id === state.wbStack.activePanelId) || block.rects[0])
+        : markerPanels[0];
+      const gy = gelY + guidePanel.ry + opts.activeDragGuideY * guidePanel.rh;
       ctx.save();
       ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 1.25; ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(gelX - 18, gy); ctx.lineTo(gelX + gelW + 18, gy); ctx.stroke();
@@ -886,8 +1157,8 @@ const GelRenderer = (() => {
             ctx.stroke();
             ctx.restore();
 
-            // Band # badge on right edge of ROI
-            const tag = `#${b.index}`;
+            // Band # badge on right edge of ROI (shows ★ if set as reference band!)
+            const tag = `#${b.index}${b.isRef ? '★' : ''}`;
             ctx.font = 'bold 9.5px monospace';
             const btw = ctx.measureText(tag).width + 6;
             const bty = Math.max(ry + 7, Math.min(ry + rh - 7, bPeakY));
@@ -1030,5 +1301,5 @@ const GelRenderer = (() => {
     ctx.restore();
   }
 
-  return { computeLayout, computePanelsBlock, computeExactAutoMargins, renderFigure, measureTextW, resolvePointerGeom };
+  return { computeLayout, computePanelsBlock, computeExactAutoMargins, getTopCursorStartOffset, renderFigure, measureTextW, resolvePointerGeom, fitCellFontSize, computeWedgeGeom, compositePanelWithMarkerRef };
 })();

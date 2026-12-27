@@ -10,10 +10,45 @@
 
   let currentLayout = null;
   let lastGelOrigin = null;
+  let initialLoadedState = null;
+  let pendingConfirmAction = null;
   let scrollState = { minPanX: 0, maxPanX: 0, minPanY: 0, maxPanY: 0, usableW: 1, usableH: 1 };
   let drag = null;
   let spaceDown = false;
   let pendingReplaceChannelId = null;
+  let pendingReplaceWbPanelId = null;
+  let pendingMarkerRefKey = null;
+
+  function updateDocActionButtons() {
+    const hasSrc = !!ImagePipeline.getSource();
+    const isCollage = !!(appState.wbStack?.enabled || appState.multichannel?.enabled);
+    const hb = $('btnBackHome'), rb = $('btnResetAll'), cb = $('btnCompare');
+    if (hb) hb.disabled = !hasSrc;
+    if (rb) rb.disabled = !hasSrc;
+    if (cb) {
+      cb.disabled = !hasSrc || isCollage;
+      if (isCollage && uiState.compareRaw) {
+        uiState.compareRaw = false;
+        cb.classList.remove('active');
+      }
+    }
+  }
+
+  function showConfirmModal({ title, message, confirmText, danger = false, onConfirm }) {
+    $('confirmModalTitle').textContent = title || '';
+    $('confirmModalMsg').textContent = message || '';
+    const okBtn = $('btnConfirmOk');
+    okBtn.textContent = confirmText || t('confirmOk');
+    okBtn.classList.toggle('btn-danger', !!danger);
+    okBtn.classList.toggle('btn-primary', !danger);
+    pendingConfirmAction = onConfirm || null;
+    $('confirmModal').classList.add('open');
+  }
+
+  function closeConfirmModal() {
+    $('confirmModal').classList.remove('open');
+    pendingConfirmAction = null;
+  }
 
   async function copyTextSafe(text) {
     try {
@@ -160,7 +195,7 @@
 
   function reprocessAndDraw(recomputeAnalysis = true) {
     if (!ImagePipeline.getSource()) return;
-    ImagePipeline.process(appState.adjust, appState.multichannel);
+    ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
     drawHistogram();
     if (recomputeAnalysis) {
       GelAnalysis.recomputeAllRois(appState.analysis);
@@ -257,8 +292,9 @@
       histCtx.fillRect((i / 256) * w, h - barH, Math.ceil(w / 256) + 0.5, barH);
     }
 
-    const bx = (appState.adjust.black / 100) * w;
-    const wx = (appState.adjust.white / 100) * w;
+    const adj = getActiveEditTarget(appState).adjust;
+    const bx = (adj.black / 100) * w;
+    const wx = (adj.white / 100) * w;
     histCtx.fillStyle = 'rgba(0, 0, 0, 0.35)';
     histCtx.fillRect(0, 0, bx, h);
     histCtx.fillRect(wx, 0, w - wx, h);
@@ -266,14 +302,14 @@
     histCtx.strokeStyle = '#3b82f6';
     histCtx.lineWidth = 1.6;
     histCtx.beginPath();
-    const invGamma = 1 / Math.max(0.15, appState.adjust.gamma);
+    const invGamma = 1 / Math.max(0.15, adj.gamma);
     for (let px = 0; px <= w; px += 2) {
       const norm = px / w;
-      const b0 = appState.adjust.black / 100;
-      const w0 = Math.max(b0 + 0.005, appState.adjust.white / 100);
+      const b0 = adj.black / 100;
+      const w0 = Math.max(b0 + 0.005, adj.white / 100);
       let v = Math.max(0, Math.min(1, (norm - b0) / (w0 - b0)));
       v = Math.pow(v, invGamma);
-      if (appState.adjust.invert) v = 1 - v;
+      if (adj.invert) v = 1 - v;
       const py = h - 3 - v * (h - 6);
       if (px === 0) histCtx.moveTo(px, py); else histCtx.lineTo(px, py);
     }
@@ -286,17 +322,18 @@
     histCtx.moveTo(wx, 0); histCtx.lineTo(wx, h);
     histCtx.stroke();
 
-    $('histMinLbl').textContent = `Min: ${appState.adjust.black.toFixed(1)}%`;
-    $('histGammaLbl').textContent = `γ: ${appState.adjust.gamma.toFixed(2)}`;
-    $('histMaxLbl').textContent = `Max: ${appState.adjust.white.toFixed(1)}%`;
+    $('histMinLbl').textContent = `Min: ${adj.black.toFixed(1)}%`;
+    $('histGammaLbl').textContent = `γ: ${adj.gamma.toFixed(2)}`;
+    $('histMaxLbl').textContent = `Max: ${adj.white.toFixed(1)}%`;
   }
 
   let histDrag = null;
   histCanvas.addEventListener('pointerdown', (e) => {
     if (!ImagePipeline.getSource()) return;
+    const adj = getActiveEditTarget(appState).adjust;
     const rect = histCanvas.getBoundingClientRect();
     const pct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    histDrag = Math.abs(pct - appState.adjust.black) <= Math.abs(pct - appState.adjust.white) ? 'black' : 'white';
+    histDrag = Math.abs(pct - adj.black) <= Math.abs(pct - adj.white) ? 'black' : 'white';
     histCanvas.setPointerCapture(e.pointerId);
     updateHistDrag(pct);
   });
@@ -306,11 +343,12 @@
     updateHistDrag(Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)));
   });
   histCanvas.addEventListener('pointerup', () => {
-    if (histDrag) { histDrag = null; HistoryManager.push(appState); }
+    if (histDrag) { histDrag = null; HistoryManager.push(appState, t('histLevels')); }
   });
   function updateHistDrag(pct) {
-    if (histDrag === 'black') appState.adjust.black = Math.min(appState.adjust.white - 1, +pct.toFixed(1));
-    else appState.adjust.white = Math.max(appState.adjust.black + 1, +pct.toFixed(1));
+    const adj = getActiveEditTarget(appState).adjust;
+    if (histDrag === 'black') adj.black = Math.min(adj.white - 1, +pct.toFixed(1));
+    else adj.white = Math.max(adj.black + 1, +pct.toFixed(1));
     syncAdjustUI();
     reprocessAndDraw(false);
   }
@@ -423,6 +461,7 @@
     }
 
     appState.multichannel.enabled = true;
+    appState.wbStack.enabled = false;
     // Switch to dark background by default for fluorescence if newly enabled
     if (appState.multichannel.channels.length >= 2 && appState.layout.bgColor === '#ffffff') {
       applyBgColor('#000000', false);
@@ -433,8 +472,111 @@
     fitView();
   }
 
-  function onSourceLoaded(imgObj, isTiff, customSetup = null, channelsData = null) {
+  function seedWbPanelFromCurrentGel() {
+    const src = ImagePipeline.getSource();
+    if (!src || appState.wbStack.panels.length > 0) return;
+    const id = uid('wb');
+    ImagePipeline.setWbSource(id, src);
+    const mainRefSrc = ImagePipeline.getMarkerRefSource('main');
+    if (mainRefSrc) ImagePipeline.setMarkerRefSource(id, mainRefSrc);
+    appState.wbStack.panels.push({
+      id,
+      title: src.fileName.replace(/\.[^.]+$/, '') || 'Blot 1',
+      visible: true,
+      adjust: JSON.parse(JSON.stringify(appState.adjust)),
+      markers: JSON.parse(JSON.stringify(appState.markers || [])),
+      markerRef: JSON.parse(JSON.stringify(appState.markerRef || createDefaultMarkerRef()))
+    });
+    appState.wbStack.activePanelId = id;
+  }
+
+  async function addWbPanelFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    // If user already had a single blot open and adds more strips, keep the existing blot as Panel 1!
+    if (!pendingReplaceWbPanelId && ImagePipeline.getSource() && !appState.wbStack.panels.length) {
+      seedWbPanelFromCurrentGel();
+    }
+
+    for (const file of files) {
+      try {
+        const { imgObj } = await decodeImageFile(file);
+        if (!ImagePipeline.getSource()) {
+          ImagePipeline.setSource(imgObj);
+          $('emptyState').classList.add('hidden');
+          $('stImageInfo').textContent = `${imgObj.fileName} (${imgObj.width}×${imgObj.height}, ${imgObj.bitDepth}-bit)`;
+          updateDocActionButtons();
+        }
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '') || `Blot ${appState.wbStack.panels.length + 1}`;
+        if (pendingReplaceWbPanelId) {
+          const p = appState.wbStack.panels.find(x => x.id === pendingReplaceWbPanelId);
+          if (p) {
+            ImagePipeline.setWbSource(p.id, imgObj);
+            if (!p.title || /^Blot \d+$/i.test(p.title)) p.title = cleanTitle;
+          }
+          pendingReplaceWbPanelId = null;
+        } else {
+          const id = uid('wb');
+          ImagePipeline.setWbSource(id, imgObj);
+          const adj = createDefaultAdjust();
+          adj.channel = imgObj.isGrayscale ? 'lum' : 'orig';
+          appState.wbStack.panels.push({
+            id,
+            title: cleanTitle,
+            visible: true,
+            adjust: adj,
+            markers: [],
+            markerRef: createDefaultMarkerRef()
+          });
+          appState.wbStack.activePanelId = id;
+        }
+      } catch (err) {
+        toast('WB panel load failed: ' + err.message, 3500);
+      }
+    }
+
+    appState.wbStack.enabled = true;
+    appState.multichannel.enabled = false;
+    syncAllUI();
+    reprocessAndDraw(true);
+    HistoryManager.push(appState, t('histWbAdd'));
+    fitView();
+  }
+
+  async function loadMarkerRefFile(file) {
+    if (!file) return;
+    try {
+      const { imgObj } = await decodeImageFile(file);
+      const tgt = getActiveEditTarget(appState);
+      const key = pendingMarkerRefKey || tgt.markerRefKey;
+      pendingMarkerRefKey = null;
+
+      let mref = tgt.markerRef;
+      if (key !== 'main' && appState.wbStack.enabled) {
+        const p = appState.wbStack.panels.find(x => x.id === key);
+        if (p) {
+          appState.wbStack.activePanelId = p.id;
+          if (!p.markerRef) p.markerRef = createDefaultMarkerRef();
+          mref = p.markerRef;
+        }
+      }
+      ImagePipeline.setMarkerRefSource(key, imgObj);
+      mref.enabled = true;
+      mref.fileName = imgObj.fileName;
+      syncAllUI();
+      reprocessAndDraw(false);
+      HistoryManager.push(appState, t('histMarkerRef'));
+      toast(`${t('mkRefLoadedToast')}: ${imgObj.fileName}`);
+    } catch (err) {
+      toast('Marker photo load failed: ' + err.message, 3500);
+    }
+  }
+
+  function onSourceLoaded(imgObj, isTiff, customSetup = null, channelsData = null, wbStackData = null) {
     ImagePipeline.clearChannelSources();
+    ImagePipeline.clearWbSources();
+    ImagePipeline.clearMarkerRefSources();
     ImagePipeline.setSource(imgObj);
     appState = createDefaultState();
 
@@ -449,17 +591,38 @@
       });
     }
 
+    const wbList = Array.isArray(wbStackData) ? wbStackData : (wbStackData && wbStackData.panels);
+    if (wbList && wbList.length) {
+      appState.wbStack.panels = wbList.map(pd => {
+        ImagePipeline.setWbSource(pd.id, pd.img);
+        if (pd.markerRefImg) ImagePipeline.setMarkerRefSource(pd.id, pd.markerRefImg);
+        return {
+          id: pd.id,
+          title: pd.title,
+          visible: pd.visible !== false,
+          adjust: Object.assign(createDefaultAdjust(), pd.adjust || {}),
+          markers: pd.markers || [],
+          markerRef: Object.assign(createDefaultMarkerRef(), pd.markerRef || {})
+        };
+      });
+      appState.wbStack.enabled = true;
+      appState.wbStack.activePanelId = appState.wbStack.panels[0].id;
+    }
+
     if (customSetup) {
       if (customSetup.preset) applyPresetToState(customSetup.preset, false);
       if (customSetup.multichannel) Object.assign(appState.multichannel, customSetup.multichannel);
+      if (customSetup.wbStack) Object.assign(appState.wbStack, customSetup.wbStack);
+      if (customSetup.layout) Object.assign(appState.layout, customSetup.layout);
       if (customSetup.lanes) Object.assign(appState.lanes, customSetup.lanes);
       if (customSetup.matrix) Object.assign(appState.matrix, customSetup.matrix);
       if (customSetup.brackets) appState.brackets = customSetup.brackets;
       if (customSetup.markers) appState.markers = customSetup.markers;
       if (customSetup.annotations) appState.annotations = customSetup.annotations;
-      if (appState.markers.length) uiState.activeMarkerId = appState.markers[0].id;
+      const activeMks = getActiveEditTarget(appState).markers;
+      if (activeMks.length) uiState.activeMarkerId = activeMks[0].id;
     } else {
-      ImagePipeline.process(appState.adjust, appState.multichannel);
+      ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
       if (isTiff && imgObj.bitDepth >= 16 && imgObj.maxVal < 0.75) {
         const auto = ImagePipeline.computeAutoLevels();
         appState.adjust.black = auto.black;
@@ -472,22 +635,28 @@
     $('stImageInfo').textContent = `${imgObj.fileName} (${imgObj.width}×${imgObj.height}, ${imgObj.bitDepth}-bit)`;
     uiState.selectedAnnoId = null;
     uiState.selectedRoiId = null;
+    uiState.selectedBandId = null;
     uiState.compareRaw = false;
     $('btnCompare').classList.remove('active');
     setTool('select');
 
+    initialLoadedState = JSON.parse(JSON.stringify(appState));
     HistoryManager.clear();
     syncAllUI();
     reprocessAndDraw(true);
     HistoryManager.push(appState, `${t('histOpen')}: ${imgObj.fileName}`);
+    updateDocActionButtons();
     fitView();
-    if (channelsData) switchTab('channels');
+    if (wbStackData) switchTab('wbstack');
+    else if (channelsData) switchTab('channels');
     toast(`${t('loadedImgToast')}: ${imgObj.fileName}`);
   }
 
   async function loadProjectJson(proj) {
     if (!proj || !proj.sourceDataUrl || !proj.state) throw new Error('Invalid project file');
     ImagePipeline.clearChannelSources();
+    ImagePipeline.clearWbSources();
+    ImagePipeline.clearMarkerRefSources();
     const img = await loadHtmlImage(proj.sourceDataUrl);
     const src = htmlImageToFloatSource(img, proj.sourceMeta?.fileName || 'project.png');
     if (proj.sourceMeta?.bitDepth) src.bitDepth = proj.sourceMeta.bitDepth;
@@ -503,16 +672,42 @@
       }
     }
 
-    appState = Object.assign(createDefaultState(), proj.state);
-    uiState.activeMarkerId = appState.markers[0]?.id || null;
+    // Restore WB Stack panel images if present
+    if (proj.wbSources) {
+      for (const [pId, pInfo] of Object.entries(proj.wbSources)) {
+        const pImg = await loadHtmlImage(pInfo.dataUrl);
+        const pSrc = htmlImageToFloatSource(pImg, pInfo.fileName || pId);
+        if (pInfo.bitDepth) pSrc.bitDepth = pInfo.bitDepth;
+        ImagePipeline.setWbSource(pId, pSrc);
+      }
+    }
+
+    // Restore Marker Reference photos if present
+    if (proj.markerRefSources) {
+      for (const [mKey, mInfo] of Object.entries(proj.markerRefSources)) {
+        const mImg = await loadHtmlImage(mInfo.dataUrl);
+        const mSrc = htmlImageToFloatSource(mImg, mInfo.fileName || mKey);
+        if (mInfo.bitDepth) mSrc.bitDepth = mInfo.bitDepth;
+        ImagePipeline.setMarkerRefSource(mKey, mSrc);
+      }
+    }
+
+    const def = createDefaultState();
+    appState = Object.assign(def, proj.state);
+    appState.markerRef = Object.assign(createDefaultMarkerRef(), appState.markerRef || {});
+    appState.wbStack = Object.assign(def.wbStack, appState.wbStack || {});
+    uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
     uiState.selectedAnnoId = null;
     uiState.selectedRoiId = null;
+    uiState.selectedBandId = null;
     $('emptyState').classList.add('hidden');
     $('stImageInfo').textContent = `${src.fileName} (${src.width}×${src.height}, ${src.bitDepth}-bit)`;
+    initialLoadedState = JSON.parse(JSON.stringify(appState));
     HistoryManager.clear();
     syncAllUI();
     reprocessAndDraw(true);
     HistoryManager.push(appState, `${t('histOpenProj')}: ${src.fileName}`);
+    updateDocActionButtons();
     fitView();
   }
 
@@ -525,19 +720,113 @@
       const d = DemoGels.generateWesternBlot(); onSourceLoaded(d.image, false, d.setup);
     } else if (type === 'multichannel') {
       const d = DemoGels.generateMultiChannel(); onSourceLoaded(d.image, false, d.setup, d.channelsData);
+    } else if (type === 'wbstack') {
+      const d = DemoGels.generateWbStack(); onSourceLoaded(d.image, false, d.setup, null, d.wbStackData);
     }
+  }
+
+  function getWbPanelCropAspect(panel) {
+    if (!panel) return null;
+    const dims = ImagePipeline.getWbRotatedDims(panel.id, panel.adjust);
+    if (!dims || !dims.width || !dims.height) return null;
+    const c = panel.adjust?.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const pw = Math.max(1, c.w * dims.width);
+    const ph = Math.max(1, c.h * dims.height);
+    return pw / ph;
+  }
+
+  function getWbPanelRenderedSize(panel) {
+    const uW = appState.wbStack.targetWidth || 440;
+    const ratio = getWbPanelCropAspect(panel);
+    if (!ratio) return { w: uW, h: 120 };
+    return { w: uW, h: Math.max(24, Math.round(uW / ratio)) };
+  }
+
+  function computeUniformCropForPanel(panel, targetRatio) {
+    const dims = ImagePipeline.getWbRotatedDims(panel.id, panel.adjust);
+    if (!dims || !dims.width || !dims.height || !targetRatio) return null;
+    const oldCrop = panel.adjust?.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const cx = oldCrop.x + oldCrop.w / 2;
+    const cy = oldCrop.y + oldCrop.h / 2;
+    let wNew = Math.max(0.05, Math.min(1, oldCrop.w));
+    let hNew = (wNew * dims.width) / (targetRatio * dims.height);
+    if (hNew > 1) {
+      hNew = 1;
+      wNew = Math.max(0.05, Math.min(1, (hNew * targetRatio * dims.height) / dims.width));
+    }
+    const xNew = Math.max(0, Math.min(1 - wNew, cx - wNew / 2));
+    const yNew = Math.max(0, Math.min(1 - hNew, cy - hNew / 2));
+    return { x: +xNew.toFixed(5), y: +yNew.toFixed(5), w: +wNew.toFixed(5), h: +hNew.toFixed(5) };
+  }
+
+  function matchAllWbStripHeights() {
+    const wb = appState.wbStack;
+    if (!wb.enabled || wb.panels.length < 2) return;
+    const active = wb.panels.find(p => p.id === wb.activePanelId) || wb.panels[0];
+    const targetRatio = getWbPanelCropAspect(active);
+    if (!targetRatio) return;
+
+    for (const p of wb.panels) {
+      if (p.id === active.id) continue;
+      const oldCrop = { ...(p.adjust?.crop || { x: 0, y: 0, w: 1, h: 1 }) };
+      const newCrop = computeUniformCropForPanel(p, targetRatio);
+      if (!newCrop) continue;
+      remapCoordinatesForCrop(appState, oldCrop, newCrop, p);
+      p.adjust.crop = newCrop;
+    }
+    syncAllUI();
+    reprocessAndDraw(true);
+    HistoryManager.push(appState, t('histWbUniformCrop'));
+    fitView();
+    const sz = getWbPanelRenderedSize(active);
+    toast(t('wbMatchHeightToast').replace('{w}', String(sz.w)).replace('{h}', String(sz.h)));
+  }
+
+  function copyCropToAllWbStrips() {
+    const wb = appState.wbStack;
+    if (!wb.enabled || wb.panels.length < 2) return;
+    const active = wb.panels.find(p => p.id === wb.activePanelId) || wb.panels[0];
+    const srcCrop = { ...(active.adjust?.crop || { x: 0, y: 0, w: 1, h: 1 }) };
+    for (const p of wb.panels) {
+      if (p.id === active.id) continue;
+      const oldCrop = { ...(p.adjust?.crop || { x: 0, y: 0, w: 1, h: 1 }) };
+      const newCrop = { ...srcCrop };
+      remapCoordinatesForCrop(appState, oldCrop, newCrop, p);
+      p.adjust.crop = newCrop;
+    }
+    syncAllUI();
+    reprocessAndDraw(true);
+    HistoryManager.push(appState, t('histWbCopyCrop'));
+    fitView();
+    toast(t('wbCopyCropToast'));
   }
 
   // --- Tool & Tab Switching ---
   function setTool(tool) {
-    if (uiState.tool === 'crop' && tool !== 'crop') uiState.tempCrop = null;
+    if (uiState.tool === 'crop' && tool !== 'crop') {
+      uiState.tempCrop = null;
+      uiState.lockedCropRatio = null;
+    }
     uiState.tool = tool;
     document.querySelectorAll('#toolRail .tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
 
     const banner = $('modeBanner'), applyBtn = $('btnBannerApply');
     if (tool === 'crop') {
-      uiState.tempCrop = { ...appState.adjust.crop };
-      $('modeBannerText').textContent = t('cropBanner');
+      const tgt = getActiveEditTarget(appState);
+      uiState.tempCrop = { ...tgt.adjust.crop };
+      uiState.lockedCropRatio = null;
+      let lockSuffix = '';
+      if (tgt.isWbPanel && appState.wbStack.lockCropAspect) {
+        const refPanel = appState.wbStack.panels.find(p => p.id !== tgt.panel.id && p.visible !== false) || tgt.panel;
+        const refRatio = getWbPanelCropAspect(refPanel);
+        if (refRatio) {
+          uiState.lockedCropRatio = refRatio;
+          const snapped = computeUniformCropForPanel(tgt.panel, refRatio);
+          if (snapped) uiState.tempCrop = snapped;
+          lockSuffix = ` (${t('wbCropLockedTag')})`;
+        }
+      }
+      $('modeBannerText').textContent = tgt.isWbPanel ? `[${tgt.label}] ${t('cropBanner')}${lockSuffix}` : t('cropBanner');
       applyBtn.style.display = 'inline-flex';
       banner.classList.add('visible');
       fitView();
@@ -574,6 +863,11 @@
     for (const mk of appState.markers) {
       if (['#ffffff', '#111111', '#000000'].includes(mk.color)) mk.color = autoTxt;
     }
+    for (const p of (appState.wbStack?.panels || [])) {
+      for (const mk of (p.markers || [])) {
+        if (['#ffffff', '#111111', '#000000'].includes(mk.color)) mk.color = autoTxt;
+      }
+    }
     for (const br of appState.brackets) {
       if (['#ffffff', '#111111', '#000000'].includes(br.color)) br.color = autoTxt;
     }
@@ -588,10 +882,11 @@
   function applyPresetToState(presetKey, pushHistory = true) {
     const p = GEL_PRESETS[presetKey];
     if (!p) return;
-    appState.adjust.preset = presetKey;
-    appState.adjust.channel = p.channel;
-    appState.adjust.lut = p.lut;
-    appState.adjust.invert = p.invert;
+    const adj = getActiveEditTarget(appState).adjust;
+    adj.preset = presetKey;
+    adj.channel = p.channel;
+    adj.lut = p.lut;
+    adj.invert = p.invert;
     appState.layout.borderWidth = p.borderWidth;
     applyBgColor(p.bgColor, false);
     appState.layout.borderColor = p.borderColor;
@@ -601,7 +896,7 @@
   }
 
   function updateIntegrityBadge() {
-    const a = appState.adjust;
+    const a = getActiveEditTarget(appState).adjust;
     const nonlin = Math.abs(a.gamma - 1.0) > 0.005 || a.bgFlatten;
     const badge = $('stIntegrity');
     badge.className = 'status-badge ' + (nonlin ? 'warn' : 'ok');
@@ -611,7 +906,13 @@
 
   // --- UI Sync ---
   function syncAdjustUI() {
-    const a = appState.adjust;
+    const tgt = getActiveEditTarget(appState);
+    const a = tgt.adjust;
+    const wbBanner = $('wbActiveHintAdjust');
+    if (wbBanner) {
+      wbBanner.style.display = tgt.isWbPanel ? 'flex' : 'none';
+      if (tgt.isWbPanel) wbBanner.textContent = `${t('wbEditingTarget')}: ${tgt.label}`;
+    }
     $('slBlack').value = a.black; $('valBlack').textContent = a.black.toFixed(1) + '%';
     $('slWhite').value = a.white; $('valWhite').textContent = a.white.toFixed(1) + '%';
     $('slGamma').value = a.gamma; $('valGamma').textContent = a.gamma.toFixed(2);
@@ -768,6 +1069,147 @@
     });
   }
 
+  function syncWbStackUI() {
+    const wb = appState.wbStack;
+    if (!wb || !$('chkWbEnabled')) return;
+    $('chkWbEnabled').checked = !!wb.enabled;
+    $('slWbWidth').value = wb.targetWidth || 440;
+    $('valWbWidth').textContent = (wb.targetWidth || 440) + 'px';
+    $('slWbGap').value = wb.gap ?? 28;
+    $('valWbGap').textContent = (wb.gap ?? 28) + 'px';
+    $('selWbTitlePos').value = wb.titlePos || 'bottom';
+    $('slWbTitleFs').value = wb.titleFontSize || 16;
+    $('valWbTitleFs').textContent = (wb.titleFontSize || 16) + 'px';
+    $('chkWbTitleBold').checked = !!wb.titleBold;
+    $('slWbTitleOx').value = wb.titleOffsetX || 0;
+    $('valWbTitleOx').textContent = Math.round(wb.titleOffsetX || 0) + 'px';
+    $('slWbTitleOy').value = wb.titleOffsetY || 0;
+    $('valWbTitleOy').textContent = Math.round(wb.titleOffsetY || 0) + 'px';
+    $('chkWbUnitTopOnly').checked = wb.unitTopOnly !== false;
+    $('chkWbLockAspect').checked = !!wb.lockCropAspect;
+
+    const wrap = $('wbPanelListWrap');
+    wrap.innerHTML = '';
+    if (!wb.panels.length) {
+      wrap.innerHTML = `<div class="section"><div class="section-note" style="margin:0">${t('wbEmptyTip')}</div></div>`;
+      return;
+    }
+
+    if (!wb.panels.some(p => p.id === wb.activePanelId)) {
+      wb.activePanelId = wb.panels[0].id;
+    }
+
+    // Check if all visible panels have matching rendered heights (within 2px tolerance)
+    const visSizes = wb.panels.filter(p => p.visible !== false).map(p => getWbPanelRenderedSize(p));
+    const refH = visSizes.length ? visSizes[0].h : 0;
+    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.h - refH) <= 2);
+
+    wb.panels.forEach((p, idx) => {
+      const isActive = p.id === wb.activePanelId;
+      const hasRef = !!ImagePipeline.getMarkerRefSource(p.id);
+      const refOn = hasRef && p.markerRef && p.markerRef.enabled;
+      const sz = getWbPanelRenderedSize(p);
+
+      const card = document.createElement('div');
+      card.className = 'wb-panel-card' + (isActive ? ' active' : '') + (p.visible === false ? ' disabled' : '');
+      card.innerHTML = `
+        <div class="wb-card-head">
+          <input type="checkbox" ${p.visible !== false ? 'checked' : ''} data-r="vis" title="${t('wbVisibleTip')}">
+          <span class="wb-card-idx">#${idx + 1}</span>
+          <input type="text" value="${escapeAttr(p.title || '')}" placeholder="${escapeAttr(t('wbTitlePh'))}" data-r="title">
+          <button class="mx-mini-btn" data-r="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button class="mx-mini-btn" data-r="dn" ${idx === wb.panels.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="mx-mini-btn danger" data-r="del">✕</button>
+        </div>
+        <div class="wb-card-actions">
+          <button class="btn btn-sm" data-r="adj">${t('wbActAdjust')}</button>
+          <button class="btn btn-sm" data-r="crop">${t('wbActCrop')}</button>
+          <button class="btn btn-sm ${refOn ? 'active' : ''}" data-r="mkref" title="${t('mkRefBtnTip')}">${hasRef ? t('wbActMkRefOn') : t('wbActMkRef')}</button>
+          <button class="btn btn-sm" data-r="rep">${t('mcReplace')}</button>
+        </div>
+        <div class="wb-card-meta">
+          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.w} × ${sz.h} px</span>
+          ${hasRef ? `<label style="display:flex;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;color:var(--teal)" title="${t('mkRefToggleTip')}"><input type="checkbox" ${refOn ? 'checked' : ''} data-r="refvis">${t('mkRefEnable')}</label>` : ''}
+        </div>
+      `;
+
+      const selectThisPanel = () => {
+        if (wb.activePanelId !== p.id) {
+          wb.activePanelId = p.id;
+          uiState.activeMarkerId = (p.markers && p.markers[0]?.id) || null;
+          syncAdjustUI();
+          syncWbStackUI();
+          renderMarkerEditor();
+          reprocessAndDraw(false);
+        }
+      };
+
+      card.addEventListener('click', (e) => {
+        if (['INPUT', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return;
+        selectThisPanel();
+      });
+      card.querySelector('[data-r="vis"]').addEventListener('change', (e) => {
+        p.visible = e.target.checked;
+        syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab'));
+      });
+      const titleInp = card.querySelector('[data-r="title"]');
+      const syncTitle = () => { p.title = titleInp.value; requestDraw(); };
+      titleInp.addEventListener('focus', selectThisPanel);
+      titleInp.addEventListener('input', (e) => { if (!e.isComposing) syncTitle(); });
+      titleInp.addEventListener('compositionend', syncTitle);
+      titleInp.addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+
+      card.querySelector('[data-r="up"]').addEventListener('click', () => {
+        if (idx > 0) { [wb.panels[idx - 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx - 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
+      });
+      card.querySelector('[data-r="dn"]').addEventListener('click', () => {
+        if (idx < wb.panels.length - 1) { [wb.panels[idx + 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx + 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
+      });
+      card.querySelector('[data-r="del"]').addEventListener('click', () => {
+        wb.panels.splice(idx, 1);
+        ImagePipeline.removeWbSource(p.id);
+        ImagePipeline.removeMarkerRefSource(p.id);
+        if (!wb.panels.length) wb.enabled = false;
+        else if (wb.activePanelId === p.id) wb.activePanelId = wb.panels[0].id;
+        syncAllUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('wbStackTab')); fitView();
+      });
+      card.querySelector('[data-r="adj"]').addEventListener('click', () => {
+        selectThisPanel(); switchTab('adjust');
+      });
+      card.querySelector('[data-r="crop"]').addEventListener('click', () => {
+        wb.activePanelId = p.id;
+        syncAdjustUI(); syncWbStackUI();
+        ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
+        setTool('crop');
+      });
+      card.querySelector('[data-r="mkref"]').addEventListener('click', () => {
+        wb.activePanelId = p.id;
+        if (hasRef) {
+          syncAllUI(); switchTab('annotate');
+        } else {
+          pendingMarkerRefKey = p.id;
+          $('markerRefFileInput').click();
+        }
+      });
+      card.querySelector('[data-r="rep"]').addEventListener('click', () => {
+        pendingReplaceWbPanelId = p.id;
+        $('wbPanelFileInput').click();
+      });
+
+      const refVis = card.querySelector('[data-r="refvis"]');
+      if (refVis) {
+        refVis.addEventListener('change', (e) => {
+          if (!p.markerRef) p.markerRef = createDefaultMarkerRef();
+          p.markerRef.enabled = e.target.checked;
+          syncWbStackUI(); renderMarkerEditor(); requestDraw();
+          HistoryManager.push(appState, t('histMarkerRef'));
+        });
+      }
+
+      wrap.appendChild(card);
+    });
+  }
+
   function syncAnnotateUI() {
     const l = appState.lanes;
     $('chkLanesEnabled').checked = l.enabled;
@@ -820,6 +1262,91 @@
     return firstLbl === 'm' || firstLbl === 'marker' || firstLbl === 'ladder';
   }
 
+  let activeInlineEditor = null;
+
+  function closeCanvasInlineEditor(commit = false) {
+    const inp = $('canvasInlineEditor');
+    if (!inp || !activeInlineEditor) return;
+    const ctx = activeInlineEditor;
+    activeInlineEditor = null;
+    const val = inp.value;
+    inp.style.display = 'none';
+    if (commit && typeof ctx.onCommit === 'function') ctx.onCommit(val);
+  }
+
+  // Floating in-place canvas text editor with full Chinese IME support & Tab navigation!
+  function openCanvasInlineEditor({ figX, figY, width = 92, value = '', placeholder = '', onCommit, onTab }) {
+    closeCanvasInlineEditor(true);
+    const inp = $('canvasInlineEditor');
+    if (!inp) return;
+    const sx = uiState.panX + figX * uiState.zoom;
+    const sy = uiState.panY + figY * uiState.zoom;
+    const w = Math.max(66, Math.min(220, Math.round(width * Math.max(0.85, Math.min(1.4, uiState.zoom)))));
+    inp.value = String(value ?? '');
+    inp.placeholder = placeholder || '';
+    inp.style.width = w + 'px';
+    inp.style.left = Math.round(sx - w / 2) + 'px';
+    inp.style.top = Math.round(sy - 14) + 'px';
+    inp.style.display = 'block';
+    activeInlineEditor = { onCommit, onTab };
+    setTimeout(() => { inp.focus(); inp.select(); }, 0);
+  }
+
+  function editMatrixCellOnCanvas(rowIdx, laneIdx) {
+    const row = appState.matrix.rows[rowIdx];
+    if (!row || row.type === 'wedge' || !currentLayout) return;
+    if (!Array.isArray(row.values)) row.values = [];
+    const box = (currentLayout.matrixHitBoxes || []).find(b => b.rowIdx === rowIdx && b.laneIdx === laneIdx);
+    const fx = box ? (box.cx ?? (box.x + box.w / 2)) : (currentLayout.gelX + getLanePositions(appState.lanes)[laneIdx] * currentLayout.gelW);
+    const fy = box ? (box.cy ?? (box.y + box.h / 2)) : (currentLayout.gelY - 24);
+    openCanvasInlineEditor({
+      figX: fx, figY: fy, width: Math.max(70, box ? box.w + 14 : 76),
+      value: row.values[laneIdx] ?? '',
+      placeholder: t('mxInlinePh'),
+      onCommit: (val) => {
+        row.values[laneIdx] = val.trim();
+        appState.matrix.enabled = true;
+        HistoryManager.push(appState, t('matrixSection'));
+        renderMatrixList();
+        requestDraw();
+      },
+      onTab: (dir) => {
+        const nextLane = laneIdx + dir;
+        if (nextLane >= 0 && nextLane < appState.lanes.count) {
+          setTimeout(() => editMatrixCellOnCanvas(rowIdx, nextLane), 15);
+        }
+      }
+    });
+  }
+
+  function editLaneLabelOnCanvas(laneIdx) {
+    if (!currentLayout) return;
+    const box = (currentLayout.laneHitBoxes || []).find(b => b.laneIdx === laneIdx);
+    const fx = box ? (box.x + box.w / 2) : (currentLayout.gelX + getLanePositions(appState.lanes)[laneIdx] * currentLayout.gelW);
+    const fy = box ? (box.y + box.h / 2) : (currentLayout.gelY - 18);
+    openCanvasInlineEditor({
+      figX: fx, figY: fy, width: Math.max(76, box ? box.w + 18 : 80),
+      value: appState.lanes.labels[laneIdx] || '',
+      placeholder: t('editLanePrompt'),
+      onCommit: (val) => {
+        appState.lanes.labels[laneIdx] = val.trim();
+        HistoryManager.push(appState, t('lanesSection'));
+        syncAnnotateUI();
+        requestDraw();
+      },
+      onTab: (dir) => {
+        const nextLane = laneIdx + dir;
+        if (nextLane >= 0 && nextLane < appState.lanes.count) {
+          setTimeout(() => editLaneLabelOnCanvas(nextLane), 15);
+        }
+      }
+    });
+  }
+
+  function parseMultiTokens(str) {
+    return String(str || '').split(/[,，、;；\t\r\n]+/).map(s => s.trim());
+  }
+
   function renderMatrixList() {
     const wrap = $('matrixList');
     wrap.innerHTML = '';
@@ -831,98 +1358,371 @@
     const rows = appState.matrix.rows;
 
     rows.forEach((row, idx) => {
+      const rType = row.type || 'symbol';
       if (!Array.isArray(row.values)) row.values = [];
-      while (row.values.length < laneCount) row.values.push('-');
+      while (row.values.length < laneCount) row.values.push(rType === 'text' ? '' : '-');
+      if (rType === 'wedge') {
+        if (row.wedgeStart === undefined) row.wedgeStart = isFirstLaneMarker() && laneCount > 1 ? 1 : 0;
+        if (row.wedgeEnd === undefined) row.wedgeEnd = Math.max(0, laneCount - 1);
+      }
 
       const card = document.createElement('div');
-      card.className = 'mx-row-card';
+      card.className = `mx-row-card type-${rType}`;
 
       const top = document.createElement('div');
       top.className = 'mx-row-top';
       top.innerHTML = `
+        <div class="mx-type-seg" title="${t('mxRowTypeTip')}">
+          <button class="mx-type-btn ${rType === 'symbol' ? 'active' : ''}" data-type="symbol" title="${t('mxModeSymbol')}">±</button>
+          <button class="mx-type-btn ${rType === 'text' ? 'active' : ''}" data-type="text" title="${t('mxModeText')}">Aa</button>
+          <button class="mx-type-btn ${rType === 'wedge' ? 'active' : ''}" data-type="wedge" title="${t('mxModeWedge')}">◢</button>
+        </div>
         <input type="text" value="${escapeAttr(row.title)}" placeholder="${escapeAttr(t('mxRowPlaceholder'))}" data-role="title">
-        <button class="mx-mini-btn" data-role="allm" title="${t('mxAllMinus')}">−</button>
-        <button class="mx-mini-btn" data-role="allp" title="${t('mxAllPlus')}">+</button>
-        <button class="mx-mini-btn" data-role="allc" title="${t('mxAllClear')}">○</button>
         <button class="mx-mini-btn" data-role="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
         <button class="mx-mini-btn" data-role="dn" ${idx === rows.length - 1 ? 'disabled' : ''}>↓</button>
         <button class="mx-mini-btn danger" data-role="del">✕</button>
       `;
 
-      top.querySelector('[data-role="title"]').addEventListener('input', (e) => {
+      top.querySelectorAll('.mx-type-btn').forEach(tb => {
+        tb.addEventListener('click', () => {
+          const nextType = tb.dataset.type;
+          if (nextType === rType) return;
+          row.type = nextType;
+          if (nextType === 'wedge') {
+            row.wedgeStart = row.wedgeStart ?? (isFirstLaneMarker() && laneCount > 1 ? 1 : 0);
+            row.wedgeEnd = row.wedgeEnd ?? Math.max(0, laneCount - 1);
+            row.wedgeDir = row.wedgeDir || 'asc';
+            row.wedgeStyle = row.wedgeStyle || 'solid';
+          }
+          appState.matrix.enabled = true;
+          HistoryManager.push(appState, t('matrixSection'));
+          syncAnnotateUI(); requestDraw();
+        });
+      });
+
+      const titleInp = top.querySelector('[data-role="title"]');
+      titleInp.addEventListener('input', (e) => {
+        if (e.isComposing) return;
         row.title = e.target.value; appState.matrix.enabled = true; $('chkMatrixEnabled').checked = true; requestDraw();
       });
-      top.querySelector('[data-role="allm"]').addEventListener('click', () => {
-        const skipM = isFirstLaneMarker();
-        for (let i = 0; i < laneCount; i++) row.values[i] = (skipM && i === 0) ? '' : '-';
-        appState.matrix.enabled = true; HistoryManager.push(appState); syncAnnotateUI(); requestDraw();
-      });
-      top.querySelector('[data-role="allp"]').addEventListener('click', () => {
-        const skipM = isFirstLaneMarker();
-        for (let i = 0; i < laneCount; i++) row.values[i] = (skipM && i === 0) ? '' : '+';
-        appState.matrix.enabled = true; HistoryManager.push(appState); syncAnnotateUI(); requestDraw();
-      });
-      top.querySelector('[data-role="allc"]').addEventListener('click', () => {
-        for (let i = 0; i < laneCount; i++) row.values[i] = '';
-        HistoryManager.push(appState); renderMatrixList(); requestDraw();
+      titleInp.addEventListener('compositionend', (e) => {
+        row.title = e.target.value; appState.matrix.enabled = true; $('chkMatrixEnabled').checked = true; requestDraw();
       });
       top.querySelector('[data-role="up"]').addEventListener('click', () => {
-        if (idx > 0) { [rows[idx - 1], rows[idx]] = [rows[idx], rows[idx - 1]]; HistoryManager.push(appState); renderMatrixList(); requestDraw(); }
+        if (idx > 0) { [rows[idx - 1], rows[idx]] = [rows[idx], rows[idx - 1]]; HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw(); }
       });
       top.querySelector('[data-role="dn"]').addEventListener('click', () => {
-        if (idx < rows.length - 1) { [rows[idx + 1], rows[idx]] = [rows[idx], rows[idx + 1]]; HistoryManager.push(appState); renderMatrixList(); requestDraw(); }
+        if (idx < rows.length - 1) { [rows[idx + 1], rows[idx]] = [rows[idx], rows[idx + 1]]; HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw(); }
       });
       top.querySelector('[data-role="del"]').addEventListener('click', () => {
         rows.splice(idx, 1);
         if (!rows.length) appState.matrix.enabled = false;
-        HistoryManager.push(appState); syncAnnotateUI(); requestDraw();
+        HistoryManager.push(appState, t('matrixSection')); syncAnnotateUI(); requestDraw();
       });
 
-      const cellsWrap = document.createElement('div');
-      cellsWrap.className = 'mx-cells';
-      for (let i = 0; i < laneCount; i++) {
-        const raw = String(row.values[i] ?? '').trim();
-        const btn = document.createElement('button');
-        const cls = raw === '+' ? 'val-plus' : (raw === '-' ? 'val-minus' : (raw === '' ? 'val-empty' : 'val-custom'));
-        btn.className = 'mx-cell ' + cls;
-        const laneTag = (appState.lanes.labels[i] && appState.lanes.labels[i].length <= 3) ? appState.lanes.labels[i] : String(i + 1);
-        const disp = raw === '-' ? '−' : (raw === '' ? '·' : raw);
-        btn.innerHTML = `<span class="mx-cell-idx">${escapeAttr(laneTag)}</span><span>${escapeAttr(disp)}</span>`;
-        btn.title = `#${i + 1} (${laneTag}): ${raw || 'blank'}`;
+      card.appendChild(top);
 
-        btn.addEventListener('click', (e) => {
-          if (e.shiftKey) {
-            const custom = prompt(t('mxCustomPrompt'), raw);
-            if (custom !== null) {
-              row.values[i] = custom.trim();
-              appState.matrix.enabled = true; HistoryManager.push(appState); syncAnnotateUI(); requestDraw();
-            }
-            return;
-          }
-          row.values[i] = cycleMatrixCell(raw);
-          appState.matrix.enabled = true;
-          $('chkMatrixEnabled').checked = true;
-          HistoryManager.push(appState);
-          renderMatrixList();
+      if (rType === 'wedge') {
+        // Concentration / Time Wedge Triangle Row Controls (◢ / ◣)
+        const wBody = document.createElement('div');
+        wBody.className = 'mx-wedge-bar';
+        wBody.innerHTML = `
+          <span class="mx-sub-lbl">${t('mxWedgeSpan')}</span>
+          <input type="number" min="1" max="${laneCount}" value="${Math.min(laneCount, (row.wedgeStart ?? 0) + 1)}" style="width:42px;height:22px" data-w="s">
+          <span>–</span>
+          <input type="number" min="1" max="${laneCount}" value="${Math.min(laneCount, (row.wedgeEnd ?? (laneCount - 1)) + 1)}" style="width:42px;height:22px" data-w="e">
+          <div class="mx-type-seg" style="margin-left:auto">
+            <button class="mx-type-btn ${(row.wedgeDir || 'asc') === 'asc' ? 'active' : ''}" data-wdir="asc" title="${t('mxWedgeAsc')}">◢</button>
+            <button class="mx-type-btn ${row.wedgeDir === 'desc' ? 'active' : ''}" data-wdir="desc" title="${t('mxWedgeDesc')}">◣</button>
+          </div>
+          <div class="mx-type-seg">
+            <button class="mx-type-btn ${(row.wedgeStyle || 'solid') === 'solid' ? 'active' : ''}" data-wst="solid" title="${t('mxWedgeSolid')}">▲</button>
+            <button class="mx-type-btn ${row.wedgeStyle === 'outline' ? 'active' : ''}" data-wst="outline" title="${t('mxWedgeOutline')}">△</button>
+          </div>
+        `;
+        wBody.querySelector('[data-w="s"]').addEventListener('input', (e) => {
+          row.wedgeStart = Math.max(0, Math.min(laneCount - 1, (parseInt(e.target.value, 10) || 1) - 1));
           requestDraw();
         });
-        btn.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          const custom = prompt(t('mxCustomPrompt'), raw);
-          if (custom !== null) {
-            row.values[i] = custom.trim();
+        wBody.querySelector('[data-w="e"]').addEventListener('input', (e) => {
+          row.wedgeEnd = Math.max(0, Math.min(laneCount - 1, (parseInt(e.target.value, 10) || laneCount) - 1));
+          requestDraw();
+        });
+        wBody.querySelectorAll('[data-wdir]').forEach(b => b.addEventListener('click', () => {
+          row.wedgeDir = b.dataset.wdir; HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw();
+        }));
+        wBody.querySelectorAll('[data-wst]').forEach(b => b.addEventListener('click', () => {
+          row.wedgeStyle = b.dataset.wst; HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw();
+        }));
+        card.appendChild(wBody);
+      } else if (rType === 'text') {
+        // Inline Spreadsheet Row (direct typing, Chinese IME, Tab/Enter nav, Ctrl+V row paste!)
+        const subBar = document.createElement('div');
+        subBar.className = 'mx-row-subbar';
+        subBar.innerHTML = `
+          <span class="mx-sub-hint">${t('mxTextPasteHint')}</span>
+          <button class="mx-mini-btn" data-role="allc" title="${t('mxAllClear')}">○</button>
+        `;
+        subBar.querySelector('[data-role="allc"]').addEventListener('click', () => {
+          for (let i = 0; i < laneCount; i++) row.values[i] = '';
+          HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw();
+        });
+        card.appendChild(subBar);
+
+        const grid = document.createElement('div');
+        grid.className = 'mx-text-cells';
+        const inputs = [];
+        for (let i = 0; i < laneCount; i++) {
+          const cellWrap = document.createElement('div');
+          cellWrap.className = 'mx-tcell';
+          const laneTag = (appState.lanes.labels[i] && appState.lanes.labels[i].length <= 4) ? appState.lanes.labels[i] : String(i + 1);
+          cellWrap.innerHTML = `<span class="mx-cell-idx">${escapeAttr(laneTag)}</span><input type="text" class="mx-tcell-inp" value="${escapeAttr(row.values[i] ?? '')}" placeholder="·">`;
+          const inp = cellWrap.querySelector('input');
+          inputs.push(inp);
+
+          const syncVal = () => {
+            row.values[i] = inp.value.trim();
+            appState.matrix.enabled = true; $('chkMatrixEnabled').checked = true;
+            requestDraw();
+          };
+          inp.addEventListener('input', (e) => { if (!e.isComposing) syncVal(); });
+          inp.addEventListener('compositionend', syncVal);
+          inp.addEventListener('change', () => HistoryManager.push(appState, t('matrixSection')));
+          inp.addEventListener('keydown', (e) => {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' || (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length)) {
+              e.preventDefault();
+              if (inputs[i + 1]) { inputs[i + 1].focus(); inputs[i + 1].select(); }
+            } else if (e.key === 'ArrowLeft' && inp.selectionStart === 0) {
+              e.preventDefault();
+              if (inputs[i - 1]) { inputs[i - 1].focus(); inputs[i - 1].select(); }
+            }
+          });
+          // Excel / Multi-value Row Paste: paste "0\t1\t5\t10" or "对照，低，中，高" into any cell!
+          inp.addEventListener('paste', (e) => {
+            const clip = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+            const tokens = clip.split(/[\t,，、;；\r\n]+/).map(s => s.trim());
+            if (tokens.length > 1) {
+              e.preventDefault();
+              for (let k = 0; k < tokens.length && (i + k) < laneCount; k++) {
+                row.values[i + k] = tokens[k];
+                if (inputs[i + k]) inputs[i + k].value = tokens[k];
+              }
+              appState.matrix.enabled = true; $('chkMatrixEnabled').checked = true;
+              HistoryManager.push(appState, t('matrixSection'));
+              requestDraw();
+              toast(t('mxPastedRowToast').replace('{n}', String(Math.min(tokens.length, laneCount - i))));
+            }
+          });
+          grid.appendChild(cellWrap);
+        }
+        card.appendChild(grid);
+      } else {
+        // Classic Binary Symbol Mode (- / + / Blank) with quick row fill bar
+        const subBar = document.createElement('div');
+        subBar.className = 'mx-row-subbar';
+        subBar.innerHTML = `
+          <span class="mx-sub-hint">${t('mxSymQuickHint')}</span>
+          <div style="display:flex;gap:3px">
+            <button class="mx-mini-btn" data-role="allm" title="${t('mxAllMinus')}">−</button>
+            <button class="mx-mini-btn" data-role="allp" title="${t('mxAllPlus')}">+</button>
+            <button class="mx-mini-btn" data-role="allc" title="${t('mxAllClear')}">○</button>
+          </div>
+        `;
+        subBar.querySelector('[data-role="allm"]').addEventListener('click', () => {
+          const skipM = isFirstLaneMarker();
+          for (let i = 0; i < laneCount; i++) row.values[i] = (skipM && i === 0) ? '' : '-';
+          appState.matrix.enabled = true; HistoryManager.push(appState, t('matrixSection')); syncAnnotateUI(); requestDraw();
+        });
+        subBar.querySelector('[data-role="allp"]').addEventListener('click', () => {
+          const skipM = isFirstLaneMarker();
+          for (let i = 0; i < laneCount; i++) row.values[i] = (skipM && i === 0) ? '' : '+';
+          appState.matrix.enabled = true; HistoryManager.push(appState, t('matrixSection')); syncAnnotateUI(); requestDraw();
+        });
+        subBar.querySelector('[data-role="allc"]').addEventListener('click', () => {
+          for (let i = 0; i < laneCount; i++) row.values[i] = '';
+          HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw();
+        });
+        card.appendChild(subBar);
+
+        const cellsWrap = document.createElement('div');
+        cellsWrap.className = 'mx-cells';
+        for (let i = 0; i < laneCount; i++) {
+          const raw = String(row.values[i] ?? '').trim();
+          const btn = document.createElement('button');
+          const cls = raw === '+' ? 'val-plus' : (raw === '-' ? 'val-minus' : (raw === '' ? 'val-empty' : 'val-custom'));
+          btn.className = 'mx-cell ' + cls;
+          const laneTag = (appState.lanes.labels[i] && appState.lanes.labels[i].length <= 4) ? appState.lanes.labels[i] : String(i + 1);
+          const disp = raw === '-' ? '−' : (raw === '' ? '·' : raw);
+          btn.innerHTML = `<span class="mx-cell-idx">${escapeAttr(laneTag)}</span><span>${escapeAttr(disp)}</span>`;
+          btn.title = `#${i + 1} (${laneTag}): ${raw || 'blank'}`;
+
+          btn.addEventListener('click', (e) => {
+            if (e.shiftKey) {
+              row.type = 'text';
+              appState.matrix.enabled = true;
+              renderMatrixList();
+              const tInps = card.parentElement?.querySelectorAll('.mx-row-card')[idx]?.querySelectorAll('.mx-tcell-inp');
+              if (tInps && tInps[i]) { tInps[i].focus(); tInps[i].select(); }
+              return;
+            }
+            row.values[i] = cycleMatrixCell(raw);
             appState.matrix.enabled = true;
             $('chkMatrixEnabled').checked = true;
-            HistoryManager.push(appState);
+            HistoryManager.push(appState, t('matrixSection'));
             renderMatrixList();
             requestDraw();
-          }
-        });
-        cellsWrap.appendChild(btn);
+          });
+          btn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            editMatrixCellOnCanvas(idx, i);
+          });
+          cellsWrap.appendChild(btn);
+        }
+        card.appendChild(cellsWrap);
       }
 
-      card.appendChild(top);
-      card.appendChild(cellsWrap);
+      wrap.appendChild(card);
+    });
+  }
+
+  function syncWbStackUI() {
+    const wb = appState.wbStack;
+    if (!wb || !$('chkWbEnabled')) return;
+    $('chkWbEnabled').checked = !!wb.enabled;
+    $('slWbWidth').value = wb.targetWidth || 440;
+    $('valWbWidth').textContent = (wb.targetWidth || 440) + 'px';
+    $('slWbGap').value = wb.gap ?? 28;
+    $('valWbGap').textContent = (wb.gap ?? 28) + 'px';
+    $('selWbTitlePos').value = wb.titlePos || 'bottom';
+    $('slWbTitleFs').value = wb.titleFontSize || 16;
+    $('valWbTitleFs').textContent = (wb.titleFontSize || 16) + 'px';
+    $('chkWbTitleBold').checked = !!wb.titleBold;
+    $('slWbTitleOx').value = wb.titleOffsetX || 0;
+    $('valWbTitleOx').textContent = Math.round(wb.titleOffsetX || 0) + 'px';
+    $('slWbTitleOy').value = wb.titleOffsetY || 0;
+    $('valWbTitleOy').textContent = Math.round(wb.titleOffsetY || 0) + 'px';
+    $('chkWbUnitTopOnly').checked = wb.unitTopOnly !== false;
+    $('chkWbLockAspect').checked = !!wb.lockCropAspect;
+
+    const wrap = $('wbPanelListWrap');
+    wrap.innerHTML = '';
+    if (!wb.panels.length) {
+      wrap.innerHTML = `<div class="section"><div class="section-note" style="margin:0">${t('wbEmptyTip')}</div></div>`;
+      return;
+    }
+
+    if (!wb.panels.some(p => p.id === wb.activePanelId)) {
+      wb.activePanelId = wb.panels[0].id;
+    }
+
+    // Check if all visible panels have matching rendered heights (within 2px tolerance)
+    const visSizes = wb.panels.filter(p => p.visible !== false).map(p => getWbPanelRenderedSize(p));
+    const refH = visSizes.length ? visSizes[0].h : 0;
+    const allSameH = visSizes.length <= 1 || visSizes.every(s => Math.abs(s.h - refH) <= 2);
+
+    wb.panels.forEach((p, idx) => {
+      const isActive = p.id === wb.activePanelId;
+      const hasRef = !!ImagePipeline.getMarkerRefSource(p.id);
+      const refOn = hasRef && p.markerRef && p.markerRef.enabled;
+      const sz = getWbPanelRenderedSize(p);
+
+      const card = document.createElement('div');
+      card.className = 'wb-panel-card' + (isActive ? ' active' : '') + (p.visible === false ? ' disabled' : '');
+      card.innerHTML = `
+        <div class="wb-card-head">
+          <input type="checkbox" ${p.visible !== false ? 'checked' : ''} data-r="vis" title="${t('wbVisibleTip')}">
+          <span class="wb-card-idx">#${idx + 1}</span>
+          <input type="text" value="${escapeAttr(p.title || '')}" placeholder="${escapeAttr(t('wbTitlePh'))}" data-r="title">
+          <button class="mx-mini-btn" data-r="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button class="mx-mini-btn" data-r="dn" ${idx === wb.panels.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="mx-mini-btn danger" data-r="del">✕</button>
+        </div>
+        <div class="wb-card-actions">
+          <button class="btn btn-sm" data-r="adj">${t('wbActAdjust')}</button>
+          <button class="btn btn-sm" data-r="crop">${t('wbActCrop')}</button>
+          <button class="btn btn-sm ${refOn ? 'active' : ''}" data-r="mkref" title="${t('mkRefBtnTip')}">${hasRef ? t('wbActMkRefOn') : t('wbActMkRef')}</button>
+          <button class="btn btn-sm" data-r="rep">${t('mcReplace')}</button>
+        </div>
+        <div class="wb-card-meta">
+          <span class="wb-dim-badge ${allSameH ? 'matched' : 'mismatch'}" title="${allSameH ? t('wbDimMatchTip') : t('wbDimMismatchTip')}">${sz.w} × ${sz.h} px</span>
+          ${hasRef ? `<label style="display:flex;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;color:var(--teal)" title="${t('mkRefToggleTip')}"><input type="checkbox" ${refOn ? 'checked' : ''} data-r="refvis">${t('mkRefEnable')}</label>` : ''}
+        </div>
+      `;
+
+      const selectThisPanel = () => {
+        if (wb.activePanelId !== p.id) {
+          wb.activePanelId = p.id;
+          uiState.activeMarkerId = (p.markers && p.markers[0]?.id) || null;
+          syncAdjustUI();
+          syncWbStackUI();
+          renderMarkerEditor();
+          reprocessAndDraw(false);
+        }
+      };
+
+      card.addEventListener('click', (e) => {
+        if (['INPUT', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return;
+        selectThisPanel();
+      });
+      card.querySelector('[data-r="vis"]').addEventListener('change', (e) => {
+        p.visible = e.target.checked;
+        syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab'));
+      });
+      const titleInp = card.querySelector('[data-r="title"]');
+      const syncTitle = () => { p.title = titleInp.value; requestDraw(); };
+      titleInp.addEventListener('focus', selectThisPanel);
+      titleInp.addEventListener('input', (e) => { if (!e.isComposing) syncTitle(); });
+      titleInp.addEventListener('compositionend', syncTitle);
+      titleInp.addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+
+      card.querySelector('[data-r="up"]').addEventListener('click', () => {
+        if (idx > 0) { [wb.panels[idx - 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx - 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
+      });
+      card.querySelector('[data-r="dn"]').addEventListener('click', () => {
+        if (idx < wb.panels.length - 1) { [wb.panels[idx + 1], wb.panels[idx]] = [wb.panels[idx], wb.panels[idx + 1]]; syncWbStackUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('wbStackTab')); }
+      });
+      card.querySelector('[data-r="del"]').addEventListener('click', () => {
+        wb.panels.splice(idx, 1);
+        ImagePipeline.removeWbSource(p.id);
+        ImagePipeline.removeMarkerRefSource(p.id);
+        if (!wb.panels.length) wb.enabled = false;
+        else if (wb.activePanelId === p.id) wb.activePanelId = wb.panels[0].id;
+        syncAllUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('wbStackTab')); fitView();
+      });
+      card.querySelector('[data-r="adj"]').addEventListener('click', () => {
+        selectThisPanel(); switchTab('adjust');
+      });
+      card.querySelector('[data-r="crop"]').addEventListener('click', () => {
+        wb.activePanelId = p.id;
+        syncAdjustUI(); syncWbStackUI();
+        ImagePipeline.process(appState.adjust, appState.multichannel, appState.wbStack);
+        setTool('crop');
+      });
+      card.querySelector('[data-r="mkref"]').addEventListener('click', () => {
+        wb.activePanelId = p.id;
+        if (hasRef) {
+          syncAllUI(); switchTab('annotate');
+        } else {
+          pendingMarkerRefKey = p.id;
+          $('markerRefFileInput').click();
+        }
+      });
+      card.querySelector('[data-r="rep"]').addEventListener('click', () => {
+        pendingReplaceWbPanelId = p.id;
+        $('wbPanelFileInput').click();
+      });
+
+      const refVis = card.querySelector('[data-r="refvis"]');
+      if (refVis) {
+        refVis.addEventListener('change', (e) => {
+          if (!p.markerRef) p.markerRef = createDefaultMarkerRef();
+          p.markerRef.enabled = e.target.checked;
+          syncWbStackUI(); renderMarkerEditor(); requestDraw();
+          HistoryManager.push(appState, t('histMarkerRef'));
+        });
+      }
+
       wrap.appendChild(card);
     });
   }
@@ -935,19 +1735,25 @@
       return;
     }
     appState.brackets.forEach((br, idx) => {
+      const isUL = br.style === 'underline';
       const div = document.createElement('div');
       div.className = 'list-row';
       div.innerHTML = `
-        <input type="number" min="1" max="${appState.lanes.count}" value="${br.startLane + 1}" style="width:42px" data-role="s">
+        <input type="number" min="1" max="${appState.lanes.count}" value="${br.startLane + 1}" style="width:40px" data-role="s">
         <span>–</span>
-        <input type="number" min="1" max="${appState.lanes.count}" value="${br.endLane + 1}" style="width:42px" data-role="e">
+        <input type="number" min="1" max="${appState.lanes.count}" value="${br.endLane + 1}" style="width:40px" data-role="e">
         <input type="text" value="${escapeAttr(br.label)}" placeholder="Group" style="flex:1" data-role="lbl">
+        <button class="btn btn-sm ${isUL ? 'active' : ''}" style="padding:0 5px;min-width:24px" title="${t('bracketStyleTip')}" data-role="style">${isUL ? '—' : '⊓'}</button>
         <button class="btn btn-sm" style="padding:0 5px" title="${t('resetPos')}" data-role="rst">↺</button>
         <button class="btn btn-sm btn-danger" style="padding:0 6px" data-role="del">✕</button>
       `;
       div.querySelector('[data-role="s"]').addEventListener('input', (e) => { br.startLane = Math.max(0, (parseInt(e.target.value) || 1) - 1); requestDraw(); });
       div.querySelector('[data-role="e"]').addEventListener('input', (e) => { br.endLane = Math.max(0, (parseInt(e.target.value) || 1) - 1); requestDraw(); });
       div.querySelector('[data-role="lbl"]').addEventListener('input', (e) => { br.label = e.target.value; requestDraw(); });
+      div.querySelector('[data-role="style"]').addEventListener('click', () => {
+        br.style = br.style === 'underline' ? 'bracket' : 'underline';
+        HistoryManager.push(appState, t('bracketsSection')); renderBracketList(); requestDraw();
+      });
       div.querySelector('[data-role="rst"]').addEventListener('click', () => {
         br.offsetX = 0; br.offsetY = 0; HistoryManager.push(appState); requestDraw();
       });
@@ -958,16 +1764,51 @@
     });
   }
 
+  function syncMarkerRefUI(tgt) {
+    const box = $('markerRefBox');
+    if (!box) return;
+    const mref = tgt.markerRef || createDefaultMarkerRef();
+    const hasSrc = !!ImagePipeline.getMarkerRefSource(tgt.markerRefKey);
+    const badge = $('markerRefFileBadge');
+    if (badge) {
+      badge.textContent = hasSrc ? (mref.fileName || t('mkRefLoaded')) : t('mkRefNone');
+      badge.classList.toggle('loaded', hasSrc);
+    }
+    const ctrlWrap = $('markerRefControls');
+    if (ctrlWrap) ctrlWrap.style.display = hasSrc ? 'block' : 'none';
+    const clearBtn = $('btnClearMarkerRef');
+    if (clearBtn) clearBtn.style.display = hasSrc ? 'inline-flex' : 'none';
+    if (hasSrc) {
+      $('chkMarkerRefEnabled').checked = !!mref.enabled;
+      const opPct = Math.round((mref.opacity ?? 0.5) * 100);
+      $('slMarkerRefOp').value = opPct;
+      $('valMarkerRefOp').textContent = opPct + '%';
+      $('selMarkerRefBlend').value = mref.blend || 'multiply';
+      $('numMarkerRefOx').value = mref.offsetX || 0;
+      $('numMarkerRefOy').value = mref.offsetY || 0;
+      $('chkMarkerRefHideExp').checked = mref.hideOnExport !== false;
+    }
+  }
+
   function renderMarkerEditor() {
+    const tgt = getActiveEditTarget(appState);
+    const mkList = tgt.markers;
+    const wbHint = $('wbActiveHintMarker');
+    if (wbHint) {
+      wbHint.style.display = tgt.isWbPanel ? 'flex' : 'none';
+      if (tgt.isWbPanel) wbHint.textContent = `${t('wbEditingTarget')}: ${tgt.label}`;
+    }
+    syncMarkerRefUI(tgt);
+
     const tabsWrap = $('markerTabs'), edWrap = $('markerEditor');
     tabsWrap.innerHTML = ''; edWrap.innerHTML = '';
-    if (!appState.markers.length) {
+    if (!mkList.length) {
       edWrap.innerHTML = `<div class="section-note">${t('markerEmptyHint')}</div>`;
       return;
     }
-    if (!appState.markers.some(m => m.id === uiState.activeMarkerId)) uiState.activeMarkerId = appState.markers[0].id;
+    if (!mkList.some(m => m.id === uiState.activeMarkerId)) uiState.activeMarkerId = mkList[0].id;
 
-    appState.markers.forEach((mk, idx) => {
+    mkList.forEach((mk, idx) => {
       const b = document.createElement('button');
       b.className = 'btn btn-sm' + (mk.id === uiState.activeMarkerId ? ' active' : '');
       b.textContent = `#${idx + 1} ${mk.side === 'right' ? t('sideRight') : t('sideLeft')} (${mk.unit || 'Marker'})`;
@@ -975,7 +1816,7 @@
       tabsWrap.appendChild(b);
     });
 
-    const mk = appState.markers.find(m => m.id === uiState.activeMarkerId);
+    const mk = mkList.find(m => m.id === uiState.activeMarkerId);
     if (!mk) return;
     const presetOpts = Object.keys(LADDER_PRESETS).map(k => `<option value="${escapeAttr(k)}" ${mk.presetName === k ? 'selected' : ''}>${escapeAttr(k)}</option>`).join('');
 
@@ -1025,8 +1866,10 @@
       HistoryManager.push(appState); renderMarkerEditor(); renderAnalysisPanels(); requestDraw();
     });
     $('mkDeleteBtn').addEventListener('click', () => {
-      appState.markers = appState.markers.filter(m => m.id !== mk.id);
-      uiState.activeMarkerId = appState.markers[0]?.id || null;
+      const tCur = getActiveEditTarget(appState);
+      if (tCur.isWbPanel) tCur.panel.markers = tCur.panel.markers.filter(m => m.id !== mk.id);
+      else appState.markers = appState.markers.filter(m => m.id !== mk.id);
+      uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
       HistoryManager.push(appState); renderMarkerEditor(); renderAnalysisPanels(); requestDraw();
     });
     $('mkSideL').addEventListener('click', () => { mk.side = 'left'; HistoryManager.push(appState); renderMarkerEditor(); requestDraw(); });
@@ -1179,10 +2022,11 @@
   }
 
   function renderAnalysisPanels() {
-    const cal = GelAnalysis.getCalibration(appState.markers);
+    const activeMarkers = getActiveEditTarget(appState).markers;
+    const cal = GelAnalysis.getCalibration(activeMarkers);
     $('mwR2Badge').textContent = cal ? `R² = ${cal.r2.toFixed(4)} (${cal.unit || 'unit'})` : t('uncalibrated');
     for (const m of appState.analysis.measurements) {
-      const est = GelAnalysis.estimateSize(m.y, appState.markers);
+      const est = GelAnalysis.estimateSize(m.y, activeMarkers);
       if (est) { m.size = est.size; m.unit = est.unit; }
     }
     const mwWrap = $('mwTableWrap');
@@ -1320,17 +2164,22 @@
               <button class="btn btn-sm btn-danger" style="height:19px;padding:0 5px" data-rdel="${r.id}">✕</button>
             </td></tr>`;
 
-          // Bio-Rad Style Per-Band Breakdown inside this ROI when >=2 bands or selected with splitBands
+          // Bio-Rad Style Per-Band Breakdown inside this ROI (with ★ Set Ref, rename & delete per sub-band!)
           if (subBands.length >= 2 || (r.id === uiState.selectedRoiId && subBands.length >= 1 && cfg.splitBands !== false)) {
             subBands.forEach((b, bi) => {
               const isSelB = uiState.selectedBandId === b.id;
               const szTxt = b.estSize !== null ? GelAnalysis.formatSize(b.estSize, b.estUnit) : `Rf ${b.rf.toFixed(2)}`;
+              const bDispName = b.name ? `${b.name}` : `#${b.index}`;
+              const relDisp = (showCtrlCol && b.ctrlNorm !== null && b.ctrlNorm !== undefined) ? b.ctrlNorm.toFixed(2) : b.relQty.toFixed(2);
               tblHtml += `<tr class="dens-sub-row${isSelB ? ' active' : ''}" data-bsel="${b.id}" data-broi="${r.id}">
-                <td style="padding-left:10px"><span class="dens-sub-dot" style="background:${b.color}"></span>#${b.index} <span style="font-size:9.5px;color:var(--text-muted)">${escapeAttr(szTxt)}</span></td>
+                <td style="padding-left:10px"><span class="dens-sub-dot" style="background:${b.color}"></span><span class="dens-lbl-edit" data-bren="${b.id}" data-broi="${r.id}" data-bidx="${bi}" title="${t('densRenameBandTip')}">${escapeAttr(bDispName)}</span>${b.isRef ? ' ★' : ''} <span style="font-size:9.5px;color:var(--text-muted)">${escapeAttr(szTxt)}</span></td>
                 <td>${b.netIntDen.toFixed(1)}</td>
-                <td style="color:var(--text-muted)">${b.relQty.toFixed(2)}</td>
-                <td style="font-weight:700;color:${b.color}">${b.bandPct.toFixed(1)}%</td>
-                <td>${subBands.length > 1 ? `<button class="btn btn-sm btn-danger" style="height:17px;padding:0 4px;font-size:9.5px" data-bdel="${bi}" data-broi="${r.id}">✕</button>` : ''}</td>
+                <td style="font-weight:700;color:${b.isRef ? 'var(--amber)' : 'var(--accent)'}">${relDisp}</td>
+                <td style="font-weight:600;color:${b.color}">${b.bandPct.toFixed(1)}%</td>
+                <td style="white-space:nowrap">
+                  <button class="btn btn-sm${b.isRef ? ' active' : ''}" style="height:17px;padding:0 4px;font-size:9.5px" title="${t('densSetBandRef')}" data-bref="${b.id}" data-broi="${r.id}" data-gid="${g.id}">★</button>
+                  ${subBands.length > 1 ? `<button class="btn btn-sm btn-danger" style="height:17px;padding:0 4px;font-size:9.5px" data-bdel="${bi}" data-broi="${r.id}">✕</button>` : ''}
+                </td>
               </tr>`;
             });
             if (r.id === uiState.selectedRoiId) {
@@ -1357,6 +2206,33 @@
           uiState.selectedBandId = tr.dataset.bsel;
           appState.analysis.activeGroupId = g.id;
           renderAnalysisPanels(); requestDraw();
+        }));
+        body.querySelectorAll('[data-bref]').forEach(btn => btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          g.refBandId = btn.dataset.bref;
+          g.refRoiId = btn.dataset.broi;
+          uiState.selectedRoiId = btn.dataset.broi;
+          uiState.selectedBandId = btn.dataset.bref;
+          GelAnalysis.recomputeAllRois(appState.analysis);
+          HistoryManager.push(appState, t('densSetBandRef'));
+          renderAnalysisPanels(); requestDraw();
+        }));
+        body.querySelectorAll('[data-bren]').forEach(sp => sp.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          const roi = appState.analysis.rois.find(x => x.id === sp.dataset.broi);
+          if (!roi) return;
+          const bId = sp.dataset.bren;
+          const bIdx = parseInt(sp.dataset.bidx, 10);
+          const curObj = (roi.bands || [])[bIdx];
+          const next = prompt(t('densRenameBandPrompt'), (curObj && curObj.name) || `#${bIdx + 1}`);
+          if (next !== null) {
+            if (!roi.bandNames) roi.bandNames = {};
+            roi.bandNames[bId] = next.trim();
+            roi.bandNames[bIdx] = next.trim();
+            if (roi.manualBands && roi.manualBands[bIdx]) roi.manualBands[bIdx].name = next.trim();
+            GelAnalysis.recomputeAllRois(appState.analysis);
+            HistoryManager.push(appState, t('histDensEdit')); renderAnalysisPanels(); requestDraw();
+          }
         }));
         body.querySelectorAll('[data-bdel]').forEach(btn => btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1482,7 +2358,7 @@
       <thead><tr>
         <th>${t('densModalColGroup')}</th>
         <th>${t('densModalColRoi')}</th>
-        <th>Band #</th>
+        <th>Band</th>
         <th>Est. Size</th>
         <th>Rf</th>
         <th>Area (px)</th>
@@ -1492,23 +2368,25 @@
         <th>Band %</th>
         <th>Rel. Qty</th>
         <th>N/Ctrl</th>
+        <th>Ref</th>
       </tr></thead><tbody>`;
 
     for (const g of groups) {
       const gRois = rois.filter(r => !r.isBg && r.groupId === g.id);
       for (const r of gRois) {
         const bands = (r.bands && r.bands.length) ? r.bands : [{
-          index: 1, estSize: null, estUnit: '', rf: +(r.y + r.h / 2).toFixed(3),
+          id: `${r.id}_b1`, index: 1, name: '', isRef: r.id === g.refRoiId, estSize: null, estUnit: '', rf: +(r.y + r.h / 2).toFixed(3),
           areaPx: r.pxCount || 0, rawIntDen: r.rawIntDen || 0, bgTotal: r.bgTotal || 0,
-          netIntDen: r.netIntDen || 0, bandPct: 100, relQty: r.groupRel || 0, color: g.color
+          netIntDen: r.netIntDen || 0, bandPct: 100, relQty: r.groupRel || 0, ctrlNorm: r.ctrlNorm, color: g.color
         }];
-        const normTxt = (r.ctrlNorm !== null && r.ctrlNorm !== undefined) ? r.ctrlNorm.toFixed(3) : '—';
         bands.forEach((b) => {
           const szTxt = b.estSize !== null ? GelAnalysis.formatSize(b.estSize, b.estUnit) : '—';
-          html += `<tr>
+          const normTxt = (b.ctrlNorm !== null && b.ctrlNorm !== undefined) ? b.ctrlNorm.toFixed(3) : ((r.ctrlNorm !== null && r.ctrlNorm !== undefined) ? r.ctrlNorm.toFixed(3) : '—');
+          const bTitle = b.name ? `#${b.index} ${b.name}` : `#${b.index}`;
+          html += `<tr${b.isRef ? ' style="background:var(--accent-soft)"' : ''}>
             <td><span class="dens-grp-dot" style="display:inline-block;margin-right:5px;background:${escapeAttr(g.color)}"></span>${escapeAttr(g.name)}</td>
             <td style="font-weight:600">${escapeAttr(r.label || '')}</td>
-            <td><span class="dens-sub-dot" style="background:${b.color}"></span>#${b.index}</td>
+            <td><span class="dens-sub-dot" style="background:${b.color}"></span>${escapeAttr(bTitle)}${b.isRef ? ' ★' : ''}</td>
             <td style="color:var(--teal);font-weight:600">${escapeAttr(szTxt)}</td>
             <td>${b.rf.toFixed(3)}</td>
             <td>${b.areaPx}</td>
@@ -1518,19 +2396,33 @@
             <td style="font-weight:700;color:${b.color}">${b.bandPct.toFixed(1)}%</td>
             <td style="color:var(--accent);font-weight:600">${b.relQty.toFixed(3)}</td>
             <td style="color:var(--teal);font-weight:600">${normTxt}</td>
+            <td><button class="btn btn-sm${b.isRef ? ' active' : ''}" style="height:20px;padding:0 6px" title="${t('densSetBandRef')}" data-mbref="${b.id}" data-mbroi="${r.id}" data-mbgid="${g.id}">★</button></td>
           </tr>`;
         });
       }
     }
     html += `</tbody></table></div>`;
     body.innerHTML = html;
+    body.querySelectorAll('[data-mbref]').forEach(btn => btn.addEventListener('click', () => {
+      const grp = groups.find(x => x.id === btn.dataset.mbgid);
+      if (!grp) return;
+      grp.refBandId = btn.dataset.mbref;
+      grp.refRoiId = btn.dataset.mbroi;
+      uiState.selectedRoiId = btn.dataset.mbroi;
+      uiState.selectedBandId = btn.dataset.mbref;
+      GelAnalysis.recomputeAllRois(appState.analysis);
+      HistoryManager.push(appState, t('densSetBandRef'));
+      renderAnalysisPanels(); requestDraw();
+    }));
   }
 
   function syncAllUI() {
     syncAdjustUI();
+    syncWbStackUI();
     syncChannelsUI();
     syncAnnotateUI();
     renderAnalysisPanels();
+    updateDocActionButtons();
   }
 
   // --- Hit Testing ---
@@ -1680,6 +2572,14 @@
           }
         }
       }
+      // WB Stack antibody panel titles (dblclick to rename!)
+      if (currentLayout.wbTitleHitBoxes) {
+        for (const box of currentLayout.wbTitleHitBoxes) {
+          if (fx >= box.x && fx <= box.x + box.w && fy >= box.y && fy <= box.y + box.h) {
+            return { kind: 'wbTitle', panelId: box.panelId, box };
+          }
+        }
+      }
     }
 
     // 4. Marker Rulers (Unit Header + Band Ticks/Labels)
@@ -1691,28 +2591,50 @@
           }
         }
       }
-      const markerPanels = block.mode === 'vertical' ? block.rects : [p0];
-      for (const mk of appState.markers) {
-        const isRight = mk.side === 'right';
-        const sign = isRight ? 1 : -1;
-        const edgeX = (isRight ? gelX + gelW : gelX) + sign * (mk.offsetX || 0);
-        const xMin = isRight ? edgeX - 8 : edgeX - 115;
-        const xMax = isRight ? edgeX + 115 : edgeX + 8;
-        if (fx >= xMin && fx <= xMax) {
-          for (const mp of markerPanels) {
-            for (const b of mk.bands) {
-              if (b.y < -0.005 || b.y > 1.005) continue;
-              const by = gelY + mp.ry + b.y * mp.rh;
-              if (Math.abs(fy - by) <= Math.max(9, tol)) {
-                const tickLen = mk.tickLength || 7;
-                const fs = mk.fontSize || 13;
-                const tw = GelRenderer.measureTextW(b.label || String(b.value), `bold ${fs}px ${fontFam}`);
-                const bx = isRight ? (edgeX - 2) : (edgeX - tickLen - 7 - tw);
-                const bw = tickLen + tw + 10;
-                return { kind: 'markerBand', marker: mk, band: b, panel: mp, box: { x: bx, y: by - fs * 0.65, w: bw, h: fs * 1.3 } };
+      const hitTestMarkerSet = (mkList, panelsForMk, wbPanelId = null) => {
+        for (const mk of mkList) {
+          const isRight = mk.side === 'right';
+          const sign = isRight ? 1 : -1;
+          const edgeX = (isRight ? gelX + gelW : gelX) + sign * (mk.offsetX || 0);
+          const xMin = isRight ? edgeX - 8 : edgeX - 115;
+          const xMax = isRight ? edgeX + 115 : edgeX + 8;
+          if (fx >= xMin && fx <= xMax) {
+            for (const mp of panelsForMk) {
+              for (const b of mk.bands) {
+                if (b.y < -0.005 || b.y > 1.005) continue;
+                const by = gelY + mp.ry + b.y * mp.rh;
+                if (Math.abs(fy - by) <= Math.max(9, tol)) {
+                  const tickLen = mk.tickLength || 7;
+                  const fs = mk.fontSize || 13;
+                  const tw = GelRenderer.measureTextW(b.label || String(b.value), `bold ${fs}px ${fontFam}`);
+                  const bx = isRight ? (edgeX - 2) : (edgeX - tickLen - 7 - tw);
+                  const bw = tickLen + tw + 10;
+                  return { kind: 'markerBand', marker: mk, band: b, panel: mp, wbPanelId, box: { x: bx, y: by - fs * 0.65, w: bw, h: fs * 1.3 } };
+                }
               }
             }
           }
+        }
+        return null;
+      };
+
+      if (block.mode === 'wbStack') {
+        for (const mp of block.rects) {
+          const mh = hitTestMarkerSet(mp.panelMarkers || [], [mp], mp.id);
+          if (mh) return mh;
+        }
+      } else {
+        const markerPanels = block.mode === 'vertical' ? block.rects : [p0];
+        const mh = hitTestMarkerSet(appState.markers, markerPanels, null);
+        if (mh) return mh;
+      }
+    }
+
+    // 5. WB Stack Panel Click-to-Select Active Strip (lowest priority in select mode)
+    if (uiState.tool === 'select' && block.mode === 'wbStack' && currentLayout.wbPanelHitBoxes) {
+      for (const box of currentLayout.wbPanelHitBoxes) {
+        if (fx >= box.x && fx <= box.x + box.w && fy >= box.y && fy <= box.y + box.h) {
+          return { kind: 'wbPanel', panelId: box.panelId };
         }
       }
     }
@@ -1733,7 +2655,8 @@
     if (hit.kind === 'compareSplit' || hit.kind === 'laneHandle' || hit.kind === 'laneLabel') return 'ew-resize';
     if (hit.kind === 'markerBand' || hit.kind === 'mcTitle' || hit.kind === 'subBandHandle') return 'ns-resize';
     if (hit.kind === 'matrixCell') return 'pointer';
-    if (['matrixTitle', 'bracket', 'markerUnit', 'annoMove', 'annoEnd1', 'annoEnd2', 'roiMove', 'cropMove'].includes(hit.kind)) return 'grab';
+    if (hit.kind === 'wbPanel') return hit.panelId !== appState.wbStack.activePanelId ? 'pointer' : 'default';
+    if (['wbTitle', 'matrixTitle', 'bracket', 'markerUnit', 'annoMove', 'annoEnd1', 'annoEnd2', 'roiMove', 'cropMove'].includes(hit.kind)) return 'grab';
     return 'default';
   }
 
@@ -1753,7 +2676,7 @@
     }
 
     if (uiState.tool === 'measureBand') {
-      const est = GelAnalysis.estimateSize(pny, appState.markers);
+      const est = GelAnalysis.estimateSize(pny, getActiveEditTarget(appState).markers);
       if (!est) { toast(t('needMarkerToast'), 3000); return; }
       appState.analysis.measurements.push({
         id: uid('ms'), x: Math.max(0, Math.min(1, pnx)), y: Math.max(0, Math.min(1, pny)),
@@ -1845,22 +2768,21 @@
         return;
       }
       if (hit.kind === 'matrixCell') {
-        const row = appState.matrix.rows[hit.rowIdx];
-        if (row) {
-          if (!Array.isArray(row.values)) row.values = [];
-          if (e.shiftKey) {
-            const custom = prompt(t('mxCustomPrompt'), String(row.values[hit.laneIdx] ?? ''));
-            if (custom !== null) row.values[hit.laneIdx] = custom.trim();
-          } else {
-            row.values[hit.laneIdx] = cycleMatrixCell(row.values[hit.laneIdx]);
-          }
-          HistoryManager.push(appState);
-          renderMatrixList();
-          requestDraw();
-        }
+        const l = appState.lanes;
+        const origXs = getLanePositions(l).slice();
+        const moveAll = e.shiftKey || l.alignMode === 'all';
+        drag = {
+          kind: 'matrixCellOrLane', rowIdx: hit.rowIdx, laneIdx: hit.laneIdx,
+          shiftKey: e.shiftKey, startSX: pt.sx, startGelX: pt.x - gelX,
+          panel: p0, origXs, moveAll, dragged: false
+        };
         return;
       }
       if (hit.kind === 'markerBand') {
+        if (hit.wbPanelId && appState.wbStack.activePanelId !== hit.wbPanelId) {
+          appState.wbStack.activePanelId = hit.wbPanelId;
+          syncAdjustUI(); syncWbStackUI();
+        }
         uiState.activeMarkerId = hit.marker.id;
         uiState.activeDragGuideY = hit.band.y;
         drag = {
@@ -1868,6 +2790,32 @@
           startGelX: pt.x - gelX, origMkOffX: hit.marker.offsetX || 0
         };
         renderMarkerEditor(); requestDraw(); return;
+      }
+      if (hit.kind === 'wbTitle') {
+        if (appState.wbStack.activePanelId !== hit.panelId) {
+          appState.wbStack.activePanelId = hit.panelId;
+          uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
+          syncAllUI();
+          reprocessAndDraw(false);
+        }
+        drag = {
+          kind: 'wbTitle',
+          startGelX: pt.x - gelX, startGelY: pt.y - gelY,
+          origOffX: appState.wbStack.titleOffsetX || 0,
+          origOffY: appState.wbStack.titleOffsetY || 0,
+          dragged: false
+        };
+        $('canvasStage').style.cursor = 'grabbing';
+        return;
+      }
+      if (hit.kind === 'wbPanel') {
+        if (appState.wbStack.activePanelId !== hit.panelId) {
+          appState.wbStack.activePanelId = hit.panelId;
+          uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
+          syncAllUI();
+          reprocessAndDraw(false);
+        }
+        return;
       }
       if (hit.kind === 'roiHandle') {
         uiState.selectedRoiId = hit.roi.id;
@@ -1969,7 +2917,7 @@
         $('stCursorPos').textContent = `X:${sample.px} Y:${sample.py}`;
         $('stPixelVal').textContent = `I:${Math.round(sample.val * sample.rawMax)} (${Math.round(sample.val * 100)}%)`;
       }
-      const est = GelAnalysis.estimateSize(pny, appState.markers);
+      const est = GelAnalysis.estimateSize(pny, getActiveEditTarget(appState).markers);
       $('stEstSize').textContent = est ? `≈ ${GelAnalysis.formatSize(est.size, est.unit)}` : '';
     } else {
       $('stEstSize').textContent = '';
@@ -1991,6 +2939,27 @@
       requestDraw(); return;
     }
     if (drag.kind === 'compareSplit') { uiState.compareSplit = Math.max(0.05, Math.min(0.95, nx)); requestDraw(); return; }
+    if (drag.kind === 'matrixCellOrLane') {
+      if (!drag.dragged && Math.abs(pt.sx - drag.startSX) < 5) return;
+      drag.dragged = true;
+      const l = appState.lanes;
+      const dxPx = (pt.x - gelX) - drag.startGelX;
+      const panel = drag.panel || p0;
+      const dNorm = dxPx / Math.max(1, panel.rw);
+      const moveAll = drag.moveAll || e.shiftKey;
+      uiState.activeDragLaneIdx = moveAll ? -1 : drag.laneIdx;
+      $('canvasStage').style.cursor = 'ew-resize';
+      if (moveAll) {
+        const minOrig = Math.min(...drag.origXs);
+        const maxOrig = Math.max(...drag.origXs);
+        const clampedD = Math.max(0.01 - minOrig, Math.min(0.99 - maxOrig, dNorm));
+        l.customX = drag.origXs.map(u => +(u + clampedD).toFixed(5));
+      } else {
+        l.customX = drag.origXs.slice();
+        l.customX[drag.laneIdx] = +Math.max(0.01, Math.min(0.99, drag.origXs[drag.laneIdx] + dNorm)).toFixed(5);
+      }
+      requestDraw(); return;
+    }
     if (drag.kind === 'laneLabel') {
       const l = appState.lanes;
       const dxPx = (pt.x - gelX) - drag.startGelX;
@@ -2036,6 +3005,16 @@
     }
     if (drag.kind === 'mcTitle') {
       appState.multichannel.titleOffsetY = Math.max(-50, Math.min(40, Math.round(drag.origOffY + ((pt.y - gelY) - drag.startGelY))));
+      requestDraw(); return;
+    }
+    if (drag.kind === 'wbTitle') {
+      const dxPx = (pt.x - gelX) - drag.startGelX;
+      const dyPx = (pt.y - gelY) - drag.startGelY;
+      if (Math.hypot(dxPx, dyPx) > 2) drag.dragged = true;
+      appState.wbStack.titleOffsetX = Math.max(-160, Math.min(160, Math.round(drag.origOffX + dxPx)));
+      appState.wbStack.titleOffsetY = Math.max(-80, Math.min(80, Math.round(drag.origOffY + dyPx)));
+      if ($('slWbTitleOx')) { $('slWbTitleOx').value = appState.wbStack.titleOffsetX; $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'px'; }
+      if ($('slWbTitleOy')) { $('slWbTitleOy').value = appState.wbStack.titleOffsetY; $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'px'; }
       requestDraw(); return;
     }
     if (drag.kind === 'markerUnit') {
@@ -2097,7 +3076,45 @@
       if (drag.handle.includes('e')) x1 = Math.min(1, Math.max(x0 + minSz, oc.x + oc.w + dx));
       if (drag.handle.includes('n')) y0 = Math.max(0, Math.min(y1 - minSz, oc.y + dy));
       if (drag.handle.includes('s')) y1 = Math.min(1, Math.max(y0 + minSz, oc.y + oc.h + dy));
-      c.x = x0; c.y = y0; c.w = x1 - x0; c.h = y1 - y0;
+
+      // Aspect-Ratio Locked Crop (when WB Stack uniform crop lock is active)
+      if (uiState.lockedCropRatio && gelW > 0 && gelH > 0) {
+        const normR = uiState.lockedCropRatio * (gelH / gelW);
+        const hdl = drag.handle;
+        let nw = x1 - x0, nh = y1 - y0;
+        if (hdl === 'n' || hdl === 's') {
+          nh = Math.max(minSz, nh);
+          nw = nh * normR;
+          if (nw > 1) { nw = 1; nh = nw / normR; }
+          const cx = oc.x + oc.w / 2;
+          x0 = Math.max(0, Math.min(1 - nw, cx - nw / 2));
+          x1 = x0 + nw;
+          if (hdl === 'n') y0 = Math.max(0, y1 - nh);
+          else y1 = Math.min(1, y0 + nh);
+        } else {
+          nw = Math.max(minSz, nw);
+          nh = nw / normR;
+          if (hdl === 'w' || hdl === 'e') {
+            if (nh > 1) { nh = 1; nw = Math.min(1, nh * normR); }
+            const cy = oc.y + oc.h / 2;
+            y0 = Math.max(0, Math.min(1 - nh, cy - nh / 2));
+            y1 = y0 + nh;
+            if (hdl === 'w') x0 = Math.max(0, x1 - nw);
+            else x1 = Math.min(1, x0 + nw);
+          } else {
+            // Corner handle: anchor opposite corner strictly inside [0, 1]
+            const maxH = hdl.includes('n') ? y1 : (1 - y0);
+            if (nh > maxH) { nh = maxH; nw = nh * normR; }
+            const maxW = hdl.includes('w') ? x1 : (1 - x0);
+            if (nw > maxW) { nw = maxW; nh = nw / normR; }
+            if (hdl.includes('w')) x0 = x1 - nw; else x1 = x0 + nw;
+            if (hdl.includes('n')) y0 = y1 - nh; else y1 = y0 + nh;
+          }
+        }
+      }
+      c.x = Math.max(0, x0); c.y = Math.max(0, y0);
+      c.w = Math.max(minSz, Math.min(1 - c.x, x1 - x0));
+      c.h = Math.max(minSz, Math.min(1 - c.y, y1 - y0));
       requestDraw(); return;
     }
     if (drag.kind === 'annoMove') {
@@ -2143,7 +3160,29 @@
     uiState.activeDragGuideY = null;
     uiState.activeDragLaneIdx = null;
     $('canvasStage').style.cursor = 'default';
-    if (ended.kind === 'markerBand' || ended.kind === 'markerUnit') {
+    if (ended.kind === 'matrixCellOrLane') {
+      if (ended.dragged) {
+        syncAnnotateUI();
+        HistoryManager.push(appState, t('histLanePos'));
+      } else {
+        const row = appState.matrix.rows[ended.rowIdx];
+        if (row) {
+          if (!Array.isArray(row.values)) row.values = [];
+          if ((row.type || 'symbol') === 'text' || ended.shiftKey) {
+            editMatrixCellOnCanvas(ended.rowIdx, ended.laneIdx);
+          } else {
+            row.values[ended.laneIdx] = cycleMatrixCell(row.values[ended.laneIdx]);
+            HistoryManager.push(appState, t('matrixSection'));
+            renderMatrixList();
+          }
+        }
+      }
+    } else if (ended.kind === 'wbTitle') {
+      if (ended.dragged) {
+        syncWbStackUI();
+        HistoryManager.push(appState, t('histWbTitlePos'));
+      }
+    } else if (ended.kind === 'markerBand' || ended.kind === 'markerUnit') {
       renderMarkerEditor(); renderAnalysisPanels();
       HistoryManager.push(appState, ended.kind === 'markerBand' ? `${t('histMarker')}: ${ended.band?.label || ''}` : t('histMarkerUnit'));
     } else if (['laneHandle', 'laneLabel', 'matrixTitle', 'bracket', 'mcTitle', 'annoMove', 'annoEnd1', 'annoEnd2'].includes(ended.kind)) {
@@ -2180,39 +3219,77 @@
     const hit = hitTestCanvas(pt.x, pt.y);
     if (!hit) return;
     if (hit.anno && (hit.anno.type === 'text' || hit.anno.type === 'pointer')) {
-      const next = prompt(t('textContent'), hit.anno.text || '');
-      if (next !== null) { hit.anno.text = next; HistoryManager.push(appState); renderAnnoInspector(); requestDraw(); }
+      const fx = hit.anno.type === 'pointer'
+        ? currentLayout.gelX + (hit.anno.x2 ?? hit.anno.x) * currentLayout.gelW
+        : currentLayout.gelX + hit.anno.x * currentLayout.gelW;
+      const fy = hit.anno.type === 'pointer'
+        ? currentLayout.gelY + (hit.anno.y2 ?? hit.anno.y) * currentLayout.gelH
+        : currentLayout.gelY + hit.anno.y * currentLayout.gelH;
+      openCanvasInlineEditor({
+        figX: fx, figY: fy, width: 120, value: hit.anno.text || '',
+        onCommit: (val) => { hit.anno.text = val; HistoryManager.push(appState, t('histEdit')); renderAnnoInspector(); requestDraw(); }
+      });
     } else if (hit.kind === 'laneLabel') {
-      const cur = appState.lanes.labels[hit.laneIdx] || '';
-      const next = prompt(t('editLanePrompt'), cur);
-      if (next !== null) { appState.lanes.labels[hit.laneIdx] = next.trim(); HistoryManager.push(appState); syncAnnotateUI(); requestDraw(); }
+      editLaneLabelOnCanvas(hit.laneIdx);
+    } else if (hit.kind === 'matrixCell') {
+      editMatrixCellOnCanvas(hit.rowIdx, hit.laneIdx);
     } else if (hit.kind === 'matrixTitle') {
       const row = appState.matrix.rows[hit.rowIdx];
       if (!row) return;
-      const next = prompt(t('mxRowPlaceholder'), row.title || '');
-      if (next !== null) { row.title = next.trim(); HistoryManager.push(appState); renderMatrixList(); requestDraw(); }
+      const box = hit.box;
+      openCanvasInlineEditor({
+        figX: box ? (box.x + box.w / 2) : pt.x, figY: box ? (box.y + box.h / 2) : pt.y,
+        width: Math.max(96, box ? box.w + 18 : 100), value: row.title || '',
+        onCommit: (val) => { row.title = val.trim(); HistoryManager.push(appState, t('matrixSection')); renderMatrixList(); requestDraw(); }
+      });
     } else if (hit.kind === 'bracket') {
-      const next = prompt(t('editBracketPrompt'), hit.bracket.label || '');
-      if (next !== null) { hit.bracket.label = next.trim(); HistoryManager.push(appState); renderBracketList(); requestDraw(); }
+      const box = hit.box;
+      openCanvasInlineEditor({
+        figX: box ? (box.x + box.w / 2) : pt.x, figY: box ? (box.y + box.h / 2) : pt.y,
+        width: 110, value: hit.bracket.label || '',
+        onCommit: (val) => { hit.bracket.label = val.trim(); HistoryManager.push(appState, t('bracketsSection')); renderBracketList(); requestDraw(); }
+      });
     } else if (hit.kind === 'markerBand') {
-      const next = prompt(t('editMarkerBandPrompt'), hit.band.label || String(hit.band.value));
-      if (next !== null && next.trim()) {
-        hit.band.label = next.trim();
-        const num = parseFloat(next);
-        if (Number.isFinite(num)) hit.band.value = num;
-        HistoryManager.push(appState); renderMarkerEditor(); renderAnalysisPanels(); requestDraw();
-      }
+      const box = hit.box;
+      openCanvasInlineEditor({
+        figX: box ? (box.x + box.w / 2) : pt.x, figY: box ? (box.y + box.h / 2) : pt.y,
+        width: 80, value: hit.band.label || String(hit.band.value),
+        onCommit: (val) => {
+          if (!val.trim()) return;
+          hit.band.label = val.trim();
+          const num = parseFloat(val);
+          if (Number.isFinite(num)) hit.band.value = num;
+          HistoryManager.push(appState, `${t('histMarker')}: ${hit.band.label}`); renderMarkerEditor(); renderAnalysisPanels(); requestDraw();
+        }
+      });
     } else if (hit.kind === 'markerUnit') {
-      const next = prompt(t('editUnitPrompt'), hit.marker.unit || '');
-      if (next !== null) { hit.marker.unit = next.trim(); HistoryManager.push(appState); renderMarkerEditor(); renderAnalysisPanels(); requestDraw(); }
+      const box = hit.box;
+      openCanvasInlineEditor({
+        figX: box ? (box.x + box.w / 2) : pt.x, figY: box ? (box.y + box.h / 2) : pt.y,
+        width: 76, value: hit.marker.unit || '',
+        onCommit: (val) => { hit.marker.unit = val.trim(); HistoryManager.push(appState, t('histMarkerUnit')); renderMarkerEditor(); renderAnalysisPanels(); requestDraw(); }
+      });
     } else if (hit.kind === 'mcTitle' && !hit.isMerge) {
       const ch = appState.multichannel.channels.find(c => c.id === hit.chId);
       if (!ch) return;
-      const next = prompt(t('editChannelPrompt'), ch.name || '');
-      if (next !== null && next.trim()) { ch.name = next.trim(); HistoryManager.push(appState); syncChannelsUI(); reprocessAndDraw(false); }
+      const box = hit.box;
+      openCanvasInlineEditor({
+        figX: box ? (box.x + box.w / 2) : pt.x, figY: box ? (box.y + box.h / 2) : pt.y,
+        width: 110, value: ch.name || '',
+        onCommit: (val) => { if (!val.trim()) return; ch.name = val.trim(); HistoryManager.push(appState, t('histMcTitle')); syncChannelsUI(); reprocessAndDraw(false); }
+      });
+    } else if (hit.kind === 'wbTitle') {
+      const p = appState.wbStack.panels.find(x => x.id === hit.panelId);
+      if (!p) return;
+      const box = hit.box;
+      openCanvasInlineEditor({
+        figX: box ? (box.x + box.w / 2) : pt.x, figY: box ? (box.y + box.h / 2) : pt.y,
+        width: Math.max(110, box ? box.w + 20 : 120), value: p.title || '',
+        onCommit: (val) => { p.title = val.trim(); HistoryManager.push(appState, t('wbStackTab')); syncWbStackUI(); requestDraw(); }
+      });
     } else if (hit.kind === 'roiMove') {
       const next = prompt(t('densRenamePrompt'), hit.roi.label || '');
-      if (next !== null && next.trim()) { hit.roi.label = next.trim(); HistoryManager.push(appState); renderAnalysisPanels(); requestDraw(); }
+      if (next !== null && next.trim()) { hit.roi.label = next.trim(); HistoryManager.push(appState, t('histDensEdit')); renderAnalysisPanels(); requestDraw(); }
     }
   });
 
@@ -2289,9 +3366,85 @@
       }
     });
 
-    // Undo / Redo / Zoom / Compare
+    // Undo / Redo / Reset All / Back to Home / Zoom / Compare
     $('btnUndo').addEventListener('click', () => { const prev = HistoryManager.undo(); if (prev) { appState = prev; syncAllUI(); reprocessAndDraw(true); } });
     $('btnRedo').addEventListener('click', () => { const next = HistoryManager.redo(); if (next) { appState = next; syncAllUI(); reprocessAndDraw(true); } });
+    $('btnConfirmCancel').addEventListener('click', closeConfirmModal);
+    $('btnCloseConfirm').addEventListener('click', closeConfirmModal);
+    $('confirmModal').addEventListener('click', (e) => { if (e.target === $('confirmModal')) closeConfirmModal(); });
+    $('btnConfirmOk').addEventListener('click', () => {
+      const fn = pendingConfirmAction;
+      closeConfirmModal();
+      if (typeof fn === 'function') fn();
+    });
+
+    $('btnResetAll').addEventListener('click', () => {
+      if (!ImagePipeline.getSource()) return;
+      showConfirmModal({
+        title: t('confirmResetTitle'),
+        message: t('confirmResetMsg'),
+        confirmText: t('confirmResetOk'),
+        danger: true,
+        onConfirm: () => {
+          appState = initialLoadedState ? JSON.parse(JSON.stringify(initialLoadedState)) : createDefaultState();
+          uiState.selectedAnnoId = null;
+          uiState.selectedRoiId = null;
+          uiState.selectedBandId = null;
+          uiState.activeMarkerId = getActiveEditTarget(appState).markers[0]?.id || null;
+          uiState.compareRaw = false;
+          $('btnCompare').classList.remove('active');
+          setTool('select');
+          syncAllUI();
+          reprocessAndDraw(true);
+          HistoryManager.push(appState, t('histResetAll'));
+          fitView();
+          toast(t('resetAllDoneToast'));
+        }
+      });
+    });
+
+    const promptBackHome = () => {
+      if (!ImagePipeline.getSource()) return;
+      showConfirmModal({
+        title: t('confirmHomeTitle'),
+        message: t('confirmHomeMsg'),
+        confirmText: t('confirmHomeOk'),
+        danger: true,
+        onConfirm: () => {
+          ImagePipeline.clearSource();
+          ImagePipeline.clearWbSources();
+          ImagePipeline.clearMarkerRefSources();
+          appState = createDefaultState();
+          initialLoadedState = null;
+          lastGelOrigin = null;
+          uiState.selectedAnnoId = null;
+          uiState.selectedRoiId = null;
+          uiState.selectedBandId = null;
+          uiState.activeMarkerId = null;
+          uiState.compareRaw = false;
+          uiState.densDrawBgMode = false;
+          $('btnCompare').classList.remove('active');
+          $('historyPanel').classList.remove('open');
+          $('btnHistory').classList.remove('active');
+          $('emptyState').classList.remove('hidden');
+          $('stImageInfo').textContent = '—';
+          $('stCanvasDim').textContent = '—';
+          $('lblCanvasDim').textContent = '—';
+          $('stCursorPos').textContent = 'X: — Y: —';
+          $('stPixelVal').textContent = 'I: —';
+          $('stEstSize').textContent = '';
+          HistoryManager.clear();
+          setTool('select');
+          syncAllUI();
+          updateDocActionButtons();
+          drawMain();
+          toast(t('backHomeDoneToast'));
+        }
+      });
+    };
+    $('btnBackHome').addEventListener('click', promptBackHome);
+    $('brandHomeTrigger').addEventListener('click', promptBackHome);
+
     $('btnZoomIn').addEventListener('click', () => { uiState.zoom = Math.min(8, uiState.zoom * 1.2); updateZoomDisplay(); requestDraw(); });
     $('btnZoomOut').addEventListener('click', () => { uiState.zoom = Math.max(0.08, uiState.zoom / 1.2); updateZoomDisplay(); requestDraw(); });
     $('btnZoomFit').addEventListener('click', fitView);
@@ -2465,11 +3618,12 @@
         return;
       }
 
-      if (!res || res.status === 'offline') {
+      if (!res || res.status === 'offline' || res.status === 'not_found') {
+        const is404 = res && res.status === 'not_found';
         remoteEl.textContent = '—';
         statusEl.className = 'upd-status offline';
-        statusEl.textContent = t('updOffline');
-        notesEl.textContent = t('updOfflineDesc');
+        statusEl.textContent = is404 ? t('updNotFound') : t('updOffline');
+        notesEl.textContent = is404 ? t('updNotFoundDesc') : t('updOfflineDesc');
         notesEl.style.display = 'block';
         metaEl.textContent = 'github.com/ChenSTeam/Some_tools';
         dlBtn.style.display = 'none';
@@ -2540,10 +3694,11 @@
     document.querySelectorAll('.inspector-tabs .tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
     $('btnBannerApply').addEventListener('click', () => {
       if (uiState.tool === 'crop' && uiState.tempCrop) {
-        const oldCrop = { ...appState.adjust.crop };
+        const tgt = getActiveEditTarget(appState);
+        const oldCrop = { ...tgt.adjust.crop };
         const newCrop = { ...uiState.tempCrop };
-        remapCoordinatesForCrop(appState, oldCrop, newCrop);
-        appState.adjust.crop = newCrop;
+        remapCoordinatesForCrop(appState, oldCrop, newCrop, tgt.panel);
+        tgt.adjust.crop = newCrop;
         uiState.tempCrop = null;
         HistoryManager.push(appState, t('histCrop'));
         setTool('select');
@@ -2554,7 +3709,7 @@
     });
     $('btnBannerCancel').addEventListener('click', () => { setTool('select'); fitView(); });
 
-    // --- ADJUST CONTROLS ---
+    // --- ADJUST CONTROLS (routes automatically to active WB panel in WB Stack mode!) ---
     document.querySelectorAll('#presetGrid .preset-chip').forEach(btn => btn.addEventListener('click', () => applyPresetToState(btn.dataset.preset, true)));
 
     const sliderHistNames = {
@@ -2565,9 +3720,10 @@
     const bindSlider = (id, key, isFloat = false) => {
       const el = $(id);
       el.addEventListener('input', () => {
-        appState.adjust[key] = isFloat ? parseFloat(el.value) : parseInt(el.value);
-        if (key === 'black' && appState.adjust.black >= appState.adjust.white) appState.adjust.white = Math.min(100, appState.adjust.black + 1);
-        if (key === 'white' && appState.adjust.white <= appState.adjust.black) appState.adjust.black = Math.max(0, appState.adjust.white - 1);
+        const adj = getActiveEditTarget(appState).adjust;
+        adj[key] = isFloat ? parseFloat(el.value) : parseInt(el.value);
+        if (key === 'black' && adj.black >= adj.white) adj.white = Math.min(100, adj.black + 1);
+        if (key === 'white' && adj.white <= adj.black) adj.black = Math.max(0, adj.white - 1);
         syncAdjustUI(); reprocessAndDraw(false);
       });
       el.addEventListener('change', () => {
@@ -2584,29 +3740,32 @@
     $('btnAutoLevels').addEventListener('click', () => {
       if (!ImagePipeline.getSource()) return;
       const auto = ImagePipeline.computeAutoLevels();
-      appState.adjust.black = auto.black; appState.adjust.white = auto.white;
+      const adj = getActiveEditTarget(appState).adjust;
+      adj.black = auto.black; adj.white = auto.white;
       syncAdjustUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('autoLevels'));
     });
     $('btnResetAdjust').addEventListener('click', () => {
-      Object.assign(appState.adjust, { black: 0, white: 100, gamma: 1.0, brightness: 0, contrast: 0, invert: false, bgFlatten: false, lut: 'none', channel: 'orig', rotateDeg: 0 });
+      const adj = getActiveEditTarget(appState).adjust;
+      Object.assign(adj, { black: 0, white: 100, gamma: 1.0, brightness: 0, contrast: 0, invert: false, bgFlatten: false, lut: 'none', channel: 'orig', rotateDeg: 0 });
       syncAdjustUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('histResetAdjust'));
     });
-    $('chkInvert').addEventListener('change', (e) => { appState.adjust.invert = e.target.checked; reprocessAndDraw(true); HistoryManager.push(appState, t('invert')); });
-    $('selChannel').addEventListener('change', (e) => { appState.adjust.channel = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState, t('channel')); });
-    $('selLut').addEventListener('change', (e) => { appState.adjust.lut = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState, t('lut')); });
-    $('chkBgFlatten').addEventListener('change', (e) => { appState.adjust.bgFlatten = e.target.checked; reprocessAndDraw(true); HistoryManager.push(appState, t('histBgFlatten')); });
+    $('chkInvert').addEventListener('change', (e) => { getActiveEditTarget(appState).adjust.invert = e.target.checked; reprocessAndDraw(true); HistoryManager.push(appState, t('invert')); });
+    $('selChannel').addEventListener('change', (e) => { getActiveEditTarget(appState).adjust.channel = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState, t('channel')); });
+    $('selLut').addEventListener('change', (e) => { getActiveEditTarget(appState).adjust.lut = e.target.value; reprocessAndDraw(true); HistoryManager.push(appState, t('lut')); });
+    $('chkBgFlatten').addEventListener('change', (e) => { getActiveEditTarget(appState).adjust.bgFlatten = e.target.checked; reprocessAndDraw(true); HistoryManager.push(appState, t('histBgFlatten')); });
     $('chkGrid').addEventListener('change', (e) => { uiState.showGrid = e.target.checked; requestDraw(); });
 
-    $('btnRotCCW').addEventListener('click', () => { appState.adjust.rotate90 = (appState.adjust.rotate90 - 90 + 360) % 360; reprocessAndDraw(true); HistoryManager.push(appState, t('histRotate')); fitView(); });
-    $('btnRotCW').addEventListener('click', () => { appState.adjust.rotate90 = (appState.adjust.rotate90 + 90) % 360; reprocessAndDraw(true); HistoryManager.push(appState, t('histRotate')); fitView(); });
-    $('btnFlipH').addEventListener('click', () => { appState.adjust.flipH = !appState.adjust.flipH; reprocessAndDraw(true); HistoryManager.push(appState, t('histFlip')); });
-    $('btnFlipV').addEventListener('click', () => { appState.adjust.flipV = !appState.adjust.flipV; reprocessAndDraw(true); HistoryManager.push(appState, t('histFlip')); });
+    $('btnRotCCW').addEventListener('click', () => { const a = getActiveEditTarget(appState).adjust; a.rotate90 = (a.rotate90 - 90 + 360) % 360; reprocessAndDraw(true); HistoryManager.push(appState, t('histRotate')); fitView(); });
+    $('btnRotCW').addEventListener('click', () => { const a = getActiveEditTarget(appState).adjust; a.rotate90 = (a.rotate90 + 90) % 360; reprocessAndDraw(true); HistoryManager.push(appState, t('histRotate')); fitView(); });
+    $('btnFlipH').addEventListener('click', () => { const a = getActiveEditTarget(appState).adjust; a.flipH = !a.flipH; reprocessAndDraw(true); HistoryManager.push(appState, t('histFlip')); });
+    $('btnFlipV').addEventListener('click', () => { const a = getActiveEditTarget(appState).adjust; a.flipV = !a.flipV; reprocessAndDraw(true); HistoryManager.push(appState, t('histFlip')); });
     $('btnEnterCrop').addEventListener('click', () => setTool('crop'));
     $('btnResetCrop').addEventListener('click', () => {
-      const oldCrop = { ...appState.adjust.crop };
+      const tgt = getActiveEditTarget(appState);
+      const oldCrop = { ...tgt.adjust.crop };
       const fullCrop = { x: 0, y: 0, w: 1, h: 1 };
-      remapCoordinatesForCrop(appState, oldCrop, fullCrop);
-      appState.adjust.crop = fullCrop;
+      remapCoordinatesForCrop(appState, oldCrop, fullCrop, tgt.panel);
+      tgt.adjust.crop = fullCrop;
       syncAllUI();
       reprocessAndDraw(true);
       HistoryManager.push(appState, t('histResetCrop'));
@@ -2677,9 +3836,79 @@
     $('clrBorder').addEventListener('input', (e) => { appState.layout.borderColor = e.target.value; requestDraw(); });
     $('selFont').addEventListener('change', (e) => { appState.layout.fontFamily = e.target.value; requestDraw(); });
 
+    // --- WB STACK COLLAGE CONTROLS (Feature 2) ---
+    $('chkWbEnabled').addEventListener('change', (e) => {
+      appState.wbStack.enabled = e.target.checked;
+      if (appState.wbStack.enabled) {
+        appState.multichannel.enabled = false;
+        if (!appState.wbStack.panels.length && ImagePipeline.getSource()) {
+          seedWbPanelFromCurrentGel();
+        }
+      }
+      syncAllUI(); reprocessAndDraw(true); HistoryManager.push(appState, t('wbStackTab')); fitView();
+    });
+    $('btnAddWbPanel').addEventListener('click', () => { pendingReplaceWbPanelId = null; $('wbPanelFileInput').click(); });
+    $('wbPanelFileInput').addEventListener('change', (e) => { if (e.target.files?.length) addWbPanelFiles(e.target.files); e.target.value = ''; });
+    $('btnWbDemo').addEventListener('click', () => loadDemo('wbstack'));
+    $('slWbWidth').addEventListener('input', (e) => {
+      appState.wbStack.targetWidth = parseInt(e.target.value, 10) || 440;
+      $('valWbWidth').textContent = appState.wbStack.targetWidth + 'px';
+      syncWbStackUI(); requestDraw();
+    });
+    $('slWbWidth').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+    $('slWbGap').addEventListener('input', (e) => {
+      appState.wbStack.gap = parseInt(e.target.value, 10) || 0;
+      $('valWbGap').textContent = appState.wbStack.gap + 'px';
+      requestDraw();
+    });
+    $('slWbGap').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+    $('selWbTitlePos').addEventListener('change', (e) => {
+      appState.wbStack.titlePos = e.target.value;
+      appState.wbStack.titleOffsetX = 0;
+      appState.wbStack.titleOffsetY = 0;
+      syncWbStackUI(); HistoryManager.push(appState, t('wbStackTab')); requestDraw();
+    });
+    $('slWbTitleFs').addEventListener('input', (e) => {
+      appState.wbStack.titleFontSize = parseInt(e.target.value, 10) || 16;
+      $('valWbTitleFs').textContent = appState.wbStack.titleFontSize + 'px';
+      requestDraw();
+    });
+    $('slWbTitleFs').addEventListener('change', () => HistoryManager.push(appState, t('wbStackTab')));
+    $('chkWbTitleBold').addEventListener('change', (e) => {
+      appState.wbStack.titleBold = e.target.checked;
+      HistoryManager.push(appState, t('wbStackTab')); requestDraw();
+    });
+    $('slWbTitleOx').addEventListener('input', (e) => {
+      appState.wbStack.titleOffsetX = parseInt(e.target.value, 10) || 0;
+      $('valWbTitleOx').textContent = appState.wbStack.titleOffsetX + 'px';
+      requestDraw();
+    });
+    $('slWbTitleOx').addEventListener('change', () => HistoryManager.push(appState, t('histWbTitlePos')));
+    $('slWbTitleOy').addEventListener('input', (e) => {
+      appState.wbStack.titleOffsetY = parseInt(e.target.value, 10) || 0;
+      $('valWbTitleOy').textContent = appState.wbStack.titleOffsetY + 'px';
+      requestDraw();
+    });
+    $('slWbTitleOy').addEventListener('change', () => HistoryManager.push(appState, t('histWbTitlePos')));
+    $('btnResetWbTitlePos').addEventListener('click', () => {
+      appState.wbStack.titleOffsetX = 0; appState.wbStack.titleOffsetY = 0;
+      syncWbStackUI(); HistoryManager.push(appState, t('histWbTitlePos')); requestDraw();
+    });
+    $('chkWbUnitTopOnly').addEventListener('change', (e) => {
+      appState.wbStack.unitTopOnly = e.target.checked;
+      HistoryManager.push(appState, t('wbStackTab')); requestDraw();
+    });
+    $('chkWbLockAspect').addEventListener('change', (e) => {
+      appState.wbStack.lockCropAspect = e.target.checked;
+      HistoryManager.push(appState, t('wbUniformCropTitle'));
+    });
+    $('btnWbMatchHeight').addEventListener('click', matchAllWbStripHeights);
+    $('btnWbCopyCropAll').addEventListener('click', copyCropToAllWbStrips);
+
     // --- MULTI-CHANNEL CONTROLS ---
     $('chkMcEnabled').addEventListener('change', (e) => {
       appState.multichannel.enabled = e.target.checked;
+      if (appState.multichannel.enabled) appState.wbStack.enabled = false;
       // If turning on multi-channel while a single gel is loaded and channel list is empty, seed Ch1 with current gel!
       if (appState.multichannel.enabled && !appState.multichannel.channels.length && ImagePipeline.getSource()) {
         const src = ImagePipeline.getSource();
@@ -2690,7 +3919,7 @@
           color: '#00ff55', visible: true, black: 2, white: 95, gain: 1.0, invert: false, offsetX: 0, offsetY: 0
         });
       }
-      syncChannelsUI(); reprocessAndDraw(true); HistoryManager.push(appState); fitView();
+      syncAllUI(); reprocessAndDraw(true); HistoryManager.push(appState); fitView();
     });
     $('btnAddChannel').addEventListener('click', () => { pendingReplaceChannelId = null; $('channelFileInput').click(); });
     $('channelFileInput').addEventListener('change', (e) => { if (e.target.files?.length) addChannelFiles(e.target.files); e.target.value = ''; });
@@ -2718,18 +3947,46 @@
       appState.lanes.position = e.target.value;
       HistoryManager.push(appState); requestDraw();
     });
-    $('txtLaneNames').addEventListener('input', (e) => {
-      const parts = e.target.value.split(/[,;\t\n]+/).map(s => s.trim());
+    // Floating Canvas Inline Editor keyboard & blur events (full Chinese IME support!)
+    const inlineEd = $('canvasInlineEditor');
+    if (inlineEd) {
+      inlineEd.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') { e.preventDefault(); closeCanvasInlineEditor(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeCanvasInlineEditor(false); }
+        else if (e.key === 'Tab') {
+          e.preventDefault();
+          const tabFn = activeInlineEditor?.onTab;
+          const dir = e.shiftKey ? -1 : 1;
+          closeCanvasInlineEditor(true);
+          if (typeof tabFn === 'function') tabFn(dir);
+        }
+      });
+      inlineEd.addEventListener('blur', () => closeCanvasInlineEditor(true));
+    }
+
+    const applyLaneNamesText = (rawText) => {
+      const parts = parseMultiTokens(rawText);
       if (parts.length && parts.some(Boolean)) {
+        const prevCount = appState.lanes.count;
+        const nextCount = Math.max(1, Math.min(32, parts.length));
         appState.lanes.labels = parts;
-        appState.lanes.count = Math.max(1, Math.min(32, parts.length));
-        appState.lanes.customX = null;
-        $('numLaneCount').value = appState.lanes.count;
-        appState.lanes.enabled = true; $('chkLanesEnabled').checked = true; $('lanesControls').style.display = 'block';
+        appState.lanes.count = nextCount;
+        if (nextCount !== prevCount) appState.lanes.customX = null;
+        $('numLaneCount').value = nextCount;
+        appState.lanes.enabled = true;
+        $('chkLanesEnabled').checked = true;
+        $('lanesControls').style.display = 'block';
         renderMatrixList();
       }
       requestDraw();
+    };
+    $('txtLaneNames').addEventListener('input', (e) => {
+      if (e.isComposing) return;
+      applyLaneNamesText(e.target.value);
     });
+    $('txtLaneNames').addEventListener('compositionend', (e) => applyLaneNamesText(e.target.value));
+    $('txtLaneNames').addEventListener('change', () => HistoryManager.push(appState, t('lanesSection')));
     $('btnResetLanePos').addEventListener('click', () => {
       appState.lanes.customX = null; appState.lanes.startX = 0.08; appState.lanes.endX = 0.92;
       appState.lanes.offsetY = 0; appState.lanes.labelOffsets = {};
@@ -2788,10 +4045,38 @@
       const skipM = isFirstLaneMarker();
       appState.matrix.rows.push({
         id: uid('mx'),
-        title: `Treatment ${appState.matrix.rows.length + 1}`,
+        type: 'symbol',
+        title: (currentLang === 'zh' ? `处理 ${appState.matrix.rows.length + 1}` : `Treatment ${appState.matrix.rows.length + 1}`),
         values: Array.from({ length: appState.lanes.count }, (_, i) => (skipM && i === 0) ? '' : '-')
       });
-      syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
+      syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
+    });
+    $('btnAddMatrixTextRow').addEventListener('click', () => {
+      appState.matrix.enabled = true;
+      const skipM = isFirstLaneMarker();
+      appState.matrix.rows.push({
+        id: uid('mx'),
+        type: 'text',
+        title: (currentLang === 'zh' ? '浓度 (μM)' : 'Conc (μM)'),
+        values: Array.from({ length: appState.lanes.count }, (_, i) => (skipM && i === 0) ? '' : '')
+      });
+      syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
+    });
+    $('btnAddMatrixWedgeRow').addEventListener('click', () => {
+      appState.matrix.enabled = true;
+      const n = Math.max(1, appState.lanes.count);
+      const start = (isFirstLaneMarker() && n > 1) ? 1 : 0;
+      appState.matrix.rows.push({
+        id: uid('mx'),
+        type: 'wedge',
+        title: (currentLang === 'zh' ? '剂量梯度' : 'Dose'),
+        wedgeStart: start,
+        wedgeEnd: Math.max(start, n - 1),
+        wedgeDir: 'asc',
+        wedgeStyle: 'solid',
+        values: []
+      });
+      syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
     });
     $('btnMxTpl2x2').addEventListener('click', () => {
       const n = Math.max(1, appState.lanes.count);
@@ -2808,31 +4093,30 @@
       }
       appState.matrix.enabled = true;
       appState.matrix.rows = [
-        { id: uid('mx'), title: 'Drug A', values: rowA },
-        { id: uid('mx'), title: 'Drug B', values: rowB }
+        { id: uid('mx'), type: 'symbol', title: 'Drug A', values: rowA },
+        { id: uid('mx'), type: 'symbol', title: 'Drug B', values: rowB }
       ];
-      syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
+      syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
     });
     $('btnMxTplDose').addEventListener('click', () => {
       const n = Math.max(1, appState.lanes.count);
       const skipM = isFirstLaneMarker();
-      const start = skipM ? 1 : 0;
+      const start = (skipM && n > 1) ? 1 : 0;
       const doses = ['0', '1', '5', '10', '20', '50', '100', '200'];
-      const r1 = [], r2 = [];
+      const r2 = [];
       for (let i = 0; i < n; i++) {
-        if (i < start) { r1.push(''); r2.push(''); }
+        if (i < start) r2.push('');
         else {
           const k = i - start;
-          r1.push(k === 0 ? '-' : '+');
-          r2.push(k === 0 ? '' : (doses[k] || String(k * 10)));
+          r2.push(doses[k] || String(k * 10));
         }
       }
       appState.matrix.enabled = true;
       appState.matrix.rows = [
-        { id: uid('mx'), title: 'Drug', values: r1 },
-        { id: uid('mx'), title: 'Conc (μM)', values: r2 }
+        { id: uid('mx'), type: 'wedge', title: 'Drug', wedgeStart: Math.min(n - 1, start + 1), wedgeEnd: n - 1, wedgeDir: 'asc', wedgeStyle: 'solid', values: [] },
+        { id: uid('mx'), type: 'text', title: 'Conc (μM)', values: r2 }
       ];
-      syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
+      syncAnnotateUI(); HistoryManager.push(appState, t('matrixSection')); requestDraw();
     });
     $('slMxFont').addEventListener('input', (e) => { appState.matrix.fontSize = parseInt(e.target.value) || 13; $('valMxFont').textContent = appState.matrix.fontSize + 'px'; requestDraw(); });
     $('slMxRowH').addEventListener('input', (e) => { appState.matrix.rowHeight = parseInt(e.target.value) || 22; $('valMxRowH').textContent = appState.matrix.rowHeight + 'px'; requestDraw(); });
@@ -2849,16 +4133,64 @@
       appState.brackets.push({ id: uid('br'), startLane: 0, endLane: Math.min(appState.lanes.count - 1, 2), label: 'Group ' + (appState.brackets.length + 1), rowLevel: 0, color: appState.layout.textColor || '#111111', fontSize: 12 });
       syncAnnotateUI(); HistoryManager.push(appState); requestDraw();
     });
+    // --- MARKER REFERENCE PHOTO OVERLAY CONTROLS (Feature 1) ---
+    $('btnImportMarkerRef').addEventListener('click', () => {
+      if (!ImagePipeline.getSource()) return;
+      pendingMarkerRefKey = getActiveEditTarget(appState).markerRefKey;
+      $('markerRefFileInput').click();
+    });
+    $('markerRefFileInput').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) loadMarkerRefFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    $('btnClearMarkerRef').addEventListener('click', () => {
+      const tgt = getActiveEditTarget(appState);
+      ImagePipeline.removeMarkerRefSource(tgt.markerRefKey);
+      Object.assign(tgt.markerRef, createDefaultMarkerRef());
+      syncAllUI(); reprocessAndDraw(false); HistoryManager.push(appState, t('histMarkerRef'));
+    });
+    $('chkMarkerRefEnabled').addEventListener('change', (e) => {
+      const tgt = getActiveEditTarget(appState);
+      tgt.markerRef.enabled = e.target.checked;
+      syncWbStackUI(); requestDraw(); HistoryManager.push(appState, t('histMarkerRef'));
+    });
+    $('slMarkerRefOp').addEventListener('input', (e) => {
+      const v = parseInt(e.target.value, 10) || 50;
+      getActiveEditTarget(appState).markerRef.opacity = v / 100;
+      $('valMarkerRefOp').textContent = v + '%';
+      requestDraw();
+    });
+    $('slMarkerRefOp').addEventListener('change', () => HistoryManager.push(appState, t('histMarkerRef')));
+    $('selMarkerRefBlend').addEventListener('change', (e) => {
+      getActiveEditTarget(appState).markerRef.blend = e.target.value;
+      requestDraw(); HistoryManager.push(appState, t('histMarkerRef'));
+    });
+    $('numMarkerRefOx').addEventListener('input', (e) => {
+      getActiveEditTarget(appState).markerRef.offsetX = parseInt(e.target.value, 10) || 0;
+      requestDraw();
+    });
+    $('numMarkerRefOy').addEventListener('input', (e) => {
+      getActiveEditTarget(appState).markerRef.offsetY = parseInt(e.target.value, 10) || 0;
+      requestDraw();
+    });
+    $('chkMarkerRefHideExp').addEventListener('change', (e) => {
+      getActiveEditTarget(appState).markerRef.hideOnExport = e.target.checked;
+      HistoryManager.push(appState, t('histMarkerRef'));
+    });
+
     $('btnAddMarker').addEventListener('click', () => {
-      const isLeftTaken = appState.markers.some(m => m.side === 'left');
-      const p = LADDER_PRESETS['DL2000'];
+      const tgt = getActiveEditTarget(appState);
+      const mkList = tgt.markers;
+      const defaultPreset = tgt.isWbPanel ? 'Protein 10-180' : 'DL2000';
+      const defaultSide = mkList.some(m => m.side === 'left') ? 'right' : 'left';
+      const p = LADDER_PRESETS[defaultPreset] || LADDER_PRESETS['DL2000'];
       const logMax = Math.log10(Math.max(...p.bands)), logMin = Math.log10(Math.min(...p.bands));
       const mk = {
-        id: uid('mk'), side: isLeftTaken ? 'right' : 'left', unit: p.unit, presetName: 'DL2000',
+        id: uid('mk'), side: defaultSide, unit: p.unit, presetName: defaultPreset,
         fontSize: 13, tickLength: 7, color: appState.layout.textColor || '#111111', showUnitHeader: true,
         bands: p.bands.map(v => ({ id: uid('mb'), value: v, label: String(v), y: +(0.15 + ((logMax - Math.log10(v)) / (logMax - logMin)) * 0.70).toFixed(4) }))
       };
-      appState.markers.push(mk); uiState.activeMarkerId = mk.id;
+      mkList.push(mk); uiState.activeMarkerId = mk.id;
       syncAnnotateUI(); renderAnalysisPanels(); HistoryManager.push(appState); requestDraw();
     });
     $('btnClearAnno').addEventListener('click', () => {
@@ -2868,7 +4200,7 @@
     // --- ANALYZE CONTROLS ---
     $('btnToggleMeasureBand').addEventListener('click', () => {
       if (uiState.tool === 'measureBand') setTool('select');
-      else { if (!GelAnalysis.getCalibration(appState.markers)) { toast(t('needMarkerToast'), 3200); return; } setTool('measureBand'); }
+      else { if (!GelAnalysis.getCalibration(getActiveEditTarget(appState).markers)) { toast(t('needMarkerToast'), 3200); return; } setTool('measureBand'); }
     });
     $('btnClearMeasures').addEventListener('click', () => { appState.analysis.measurements = []; renderAnalysisPanels(); requestDraw(); });
 
@@ -3061,6 +4393,24 @@
       recomputeDensAndSync(true);
     });
 
+    // Click on 1D Profile Chart to directly select a sub-band!
+    $('profileCanvas').addEventListener('click', (e) => {
+      GelAnalysis.ensureDensState(appState.analysis);
+      if ((appState.analysis.densConfig.chartMode || 'profile') !== 'profile') return;
+      const rois = (appState.analysis.rois || []).filter(r => !r.isBg);
+      const sel = rois.find(r => r.id === uiState.selectedRoiId) || rois[rois.length - 1];
+      if (!sel || !sel.bands || !sel.bands.length) return;
+      const rect = $('profileCanvas').getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * $('profileCanvas').width;
+      const frac = Math.max(0, Math.min(1, (x - 8) / Math.max(1, $('profileCanvas').width - 16)));
+      const hitB = sel.bands.find(b => frac >= b.y0 && frac <= b.y1);
+      if (hitB) {
+        uiState.selectedRoiId = sel.id;
+        uiState.selectedBandId = hitB.id;
+        renderAnalysisPanels(); requestDraw();
+      }
+    });
+
     // Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -3068,7 +4418,7 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) $('btnRedo').click(); else $('btnUndo').click(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('btnRedo').click(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') { e.preventDefault(); $('btnHistory').click(); return; }
-      if (e.key === 'Escape') { $('exportModal').classList.remove('open'); $('updateModal').classList.remove('open'); $('densTableModal').classList.remove('open'); if (uiState.tool !== 'select') { setTool('select'); fitView(); } return; }
+      if (e.key === 'Escape') { $('exportModal').classList.remove('open'); $('updateModal').classList.remove('open'); $('densTableModal').classList.remove('open'); closeConfirmModal(); if (uiState.tool !== 'select') { setTool('select'); fitView(); } return; }
       if (e.key === 'Enter' && uiState.tool === 'crop') { $('btnBannerApply').click(); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (uiState.selectedAnnoId) {
@@ -3095,6 +4445,7 @@
   applyI18n();
   bindEvents();
   syncAllUI();
+  updateDocActionButtons();
   resizeViewportCanvas();
   // Silent background check against ChenSTeam/Some_tools/versions.json (zero noise if offline)
   setTimeout(() => {

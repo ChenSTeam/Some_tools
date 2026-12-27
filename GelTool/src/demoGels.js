@@ -392,5 +392,142 @@ const DemoGels = (() => {
     };
   }
 
-  return { generateDNA, generateProtein, generateWesternBlot, generateMultiChannel };
+  // 5. Publication-Ready Multi-WB Stack Demo (anti-HA + anti-Tubulin + Prestained Marker Reference Photos!)
+  function generateWbStack() {
+    const w = 480, h = 148;
+    const laneXs = [0.20, 0.50, 0.80];
+
+    const makeWbStrip = (seed, bands, fileName) => {
+      const rand = mulberry32(seed);
+      const arr = new Float32Array(w * h);
+      const halfW = 34;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let v = 0.945 + 0.015 * Math.sin(x / w * 3.2) + (rand() - 0.5) * 0.018;
+          for (const b of bands) {
+            const cx = laneXs[b.lane] * w;
+            const cy = b.y * h;
+            const d = gaussianBand(x, y, cx, cy, b.hw || halfW, b.sig || 7.5, b.dark, 0.45);
+            v -= d;
+          }
+          arr[y * w + x] = Math.max(0.03, Math.min(1, v));
+        }
+      }
+      return {
+        width: w, height: h, r: arr, g: arr.slice(), b: arr.slice(),
+        bitDepth: 16, rawMax: 65535, isGrayscale: true, fileName
+      };
+    };
+
+    // Matching colorimetric white-light prestained protein ladder photo (55 kDa blue + 40 kDa pink/red on left edge!)
+    const makeMarkerPhoto = (seed, y55, y40, fileName) => {
+      const rand = mulberry32(seed);
+      const r = new Float32Array(w * h);
+      const g = new Float32Array(w * h);
+      const b = new Float32Array(w * h);
+      const mx = 0.06 * w;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const base = 0.96 + (rand() - 0.5) * 0.012;
+          let rv = base, gv = base, bv = base;
+          // 55 kDa prestained blue band
+          const d55 = gaussianBand(x, y, mx, y55 * h, 18, 4.5, 0.65, 0.25);
+          rv -= d55 * 0.85; gv -= d55 * 0.45; bv -= d55 * 0.08;
+          // 40 kDa prestained pink/orange reference band
+          const d40 = gaussianBand(x, y, mx, y40 * h, 18, 4.5, 0.68, 0.25);
+          rv -= d40 * 0.12; gv -= d40 * 0.72; bv -= d40 * 0.65;
+          r[y * w + x] = Math.max(0, Math.min(1, rv));
+          g[y * w + x] = Math.max(0, Math.min(1, gv));
+          b[y * w + x] = Math.max(0, Math.min(1, bv));
+        }
+      }
+      return { width: w, height: h, r, g, b, bitDepth: 8, rawMax: 255, isGrayscale: false, fileName };
+    };
+
+    const haImg = makeWbStrip(9101, [
+      { lane: 0, y: 0.44, dark: 0.86, sig: 7.2 },
+      { lane: 0, y: 0.62, dark: 0.22, sig: 5.5 },
+      { lane: 2, y: 0.45, dark: 0.84, sig: 7.0 },
+      { lane: 2, y: 0.62, dark: 0.18, sig: 5.2 }
+    ], 'WB_anti-HA.tif');
+    const haMkImg = makeMarkerPhoto(9102, 0.34, 0.78, 'Marker_anti-HA_Color.png');
+
+    const tubImg = makeWbStrip(9201, [
+      { lane: 0, y: 0.50, dark: 0.68, sig: 6.8, hw: 32 },
+      { lane: 1, y: 0.51, dark: 0.72, sig: 6.5, hw: 32 },
+      { lane: 2, y: 0.50, dark: 0.70, sig: 6.6, hw: 32 }
+    ], 'WB_anti-Tubulin.tif');
+    const tubMkImg = makeMarkerPhoto(9202, 0.32, 0.77, 'Marker_anti-Tubulin_Color.png');
+
+    return {
+      image: haImg,
+      wbStackData: [
+        {
+          id: 'wb_p1', title: 'anti-HA', visible: true,
+          img: haImg, markerRefImg: haMkImg,
+          adjust: Object.assign(createDefaultAdjust(), { preset: 'wb', channel: 'lum', black: 2, white: 98 }),
+          markerRef: Object.assign(createDefaultMarkerRef(), { enabled: false, opacity: 0.55, blend: 'multiply', hideOnExport: true, fileName: haMkImg.fileName }),
+          markers: [{
+            id: 'mk_wb1', side: 'left', unit: 'kDa', presetName: 'Custom',
+            fontSize: 15, tickLength: 6, color: '#111111', showUnitHeader: true,
+            bands: [
+              { id: 'mwb1_1', value: 55, label: '55', y: 0.34 },
+              { id: 'mwb1_2', value: 40, label: '40', y: 0.78 }
+            ]
+          }]
+        },
+        {
+          id: 'wb_p2', title: 'anti-Tubulin', visible: true,
+          img: tubImg, markerRefImg: tubMkImg,
+          adjust: Object.assign(createDefaultAdjust(), { preset: 'wb', channel: 'lum', black: 2, white: 98 }),
+          markerRef: Object.assign(createDefaultMarkerRef(), { enabled: false, opacity: 0.55, blend: 'multiply', hideOnExport: true, fileName: tubMkImg.fileName }),
+          markers: [{
+            id: 'mk_wb2', side: 'left', unit: 'kDa', presetName: 'Custom',
+            fontSize: 15, tickLength: 6, color: '#111111', showUnitHeader: true,
+            bands: [
+              { id: 'mwb2_1', value: 55, label: '55', y: 0.32 },
+              { id: 'mwb2_2', value: 40, label: '40', y: 0.77 }
+            ]
+          }]
+        }
+      ],
+      setup: {
+        preset: 'wb',
+        wbStack: {
+          enabled: true,
+          activePanelId: 'wb_p1',
+          targetWidth: 360,
+          gap: 16,
+          titlePos: 'bottom',
+          titleFontSize: 16,
+          titleBold: false,
+          unitTopOnly: true
+        },
+        lanes: {
+          enabled: false, count: 3, startX: 0.20, endX: 0.80,
+          labels: ['WT', '162TAG-', '162TAG+'], fontSize: 14, bold: false
+        },
+        matrix: {
+          enabled: true,
+          fontSize: 15,
+          rowHeight: 24,
+          showDivider: false,
+          showRowLines: false,
+          titleAlign: 'right',
+          rows: [
+            { id: 'mxs_1', type: 'text', title: 'AURKA-HA', values: ['WT', '', ''] },
+            { id: 'mxs_2', type: 'symbol', title: 'ThrKRS', values: ['-', '+', '+'] },
+            { id: 'mxs_3', type: 'symbol', title: 'ThrK', values: ['-', '-', '+'] }
+          ]
+        },
+        brackets: [
+          { id: 'br_wb1', startLane: 1, endLane: 2, label: '162TAG', style: 'underline', rowLevel: 0, offsetX: 0, offsetY: 28, color: '#111111', fontSize: 15 }
+        ],
+        markers: [],
+        annotations: []
+      }
+    };
+  }
+
+  return { generateDNA, generateProtein, generateWesternBlot, generateMultiChannel, generateWbStack };
 })();

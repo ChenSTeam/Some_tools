@@ -42,6 +42,14 @@ const ImagePipeline = (() => {
   const channelSources = new Map();
   let mcPanels = []; // [{ id, title, color, canvas, isMerge }]
 
+  // Marker Reference Photo store: Map<key ('main' | wbPanelId), { img, rawCanvas }>
+  const markerRefSources = new Map();
+  let mainMarkerRefCanvas = null;
+
+  // WB Multi-Blot Stack store: Map<panelId, { img, rawCanvas, bgCache }>
+  const wbSources = new Map();
+  let wbPanels = []; // [{ id, title, canvas, rawCanvas, rotatedCanvas, markerRefCanvas, markers, markerRef }]
+
   const tonedCanvas = document.createElement('canvas');
   const rawCanvas = document.createElement('canvas');
   const rotatedCanvas = document.createElement('canvas');
@@ -53,28 +61,46 @@ const ImagePipeline = (() => {
   let rawGray = null;
   let rawGrayW = 0, rawGrayH = 0;
 
+  function renderFloatToCanvas(imgObj, targetCanvas) {
+    const c = targetCanvas || document.createElement('canvas');
+    c.width = imgObj.width;
+    c.height = imgObj.height;
+    const ctx = c.getContext('2d');
+    const id = ctx.createImageData(imgObj.width, imgObj.height);
+    const d = id.data;
+    const n = imgObj.width * imgObj.height;
+    for (let i = 0; i < n; i++) {
+      d[i * 4]     = Math.max(0, Math.min(255, Math.round(imgObj.r[i] * 255)));
+      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(imgObj.g[i] * 255)));
+      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(imgObj.b[i] * 255)));
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+    return c;
+  }
+
   function setSource(imgObj) {
     source = imgObj;
     bgCache = { key: '', r: null, g: null, b: null };
     processedGray = null;
     rawGray = null;
-
-    rawCanvas.width = source.width;
-    rawCanvas.height = source.height;
-    const ctx = rawCanvas.getContext('2d');
-    const id = ctx.createImageData(source.width, source.height);
-    const d = id.data;
-    const n = source.width * source.height;
-    for (let i = 0; i < n; i++) {
-      d[i * 4]     = Math.max(0, Math.min(255, Math.round(source.r[i] * 255)));
-      d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(source.g[i] * 255)));
-      d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(source.b[i] * 255)));
-      d[i * 4 + 3] = 255;
-    }
-    ctx.putImageData(id, 0, 0);
+    renderFloatToCanvas(source, rawCanvas);
   }
 
   function getSource() { return source; }
+  function clearSource() {
+    source = null;
+    bgCache = { key: '', r: null, g: null, b: null };
+    processedGray = null;
+    rawGray = null;
+    mcPanels = [];
+    wbPanels = [];
+    mainMarkerRefCanvas = null;
+    channelSources.clear();
+    markerRefSources.clear();
+    wbSources.clear();
+    histogram.fill(0);
+  }
   function getHistogram() { return histogram; }
 
   // Multi-channel source management
@@ -83,6 +109,46 @@ const ImagePipeline = (() => {
   function removeChannelSource(chId) { channelSources.delete(chId); }
   function clearChannelSources() { channelSources.clear(); mcPanels = []; }
   function getMcPanels() { return mcPanels; }
+
+  // Marker Reference Photo store management
+  function setMarkerRefSource(key, imgObj) {
+    markerRefSources.set(key, { img: imgObj, rawCanvas: renderFloatToCanvas(imgObj) });
+  }
+  function getMarkerRefSource(key) {
+    const entry = markerRefSources.get(key);
+    return entry ? entry.img : null;
+  }
+  function removeMarkerRefSource(key) {
+    markerRefSources.delete(key);
+    if (key === 'main') mainMarkerRefCanvas = null;
+  }
+  function clearMarkerRefSources() {
+    markerRefSources.clear();
+    mainMarkerRefCanvas = null;
+  }
+  function getMainMarkerRefCanvas() { return mainMarkerRefCanvas; }
+
+  // WB Stack panel source management
+  function setWbSource(panelId, imgObj) {
+    wbSources.set(panelId, {
+      img: imgObj,
+      rawCanvas: renderFloatToCanvas(imgObj),
+      bgCache: { key: '', r: null, g: null, b: null }
+    });
+  }
+  function getWbSource(panelId) {
+    const entry = wbSources.get(panelId);
+    return entry ? entry.img : null;
+  }
+  function removeWbSource(panelId) {
+    wbSources.delete(panelId);
+    markerRefSources.delete(panelId);
+  }
+  function clearWbSources() {
+    wbSources.clear();
+    wbPanels = [];
+  }
+  function getWbPanels() { return wbPanels; }
 
   function estimateBackground(arr, w, h, radius) {
     const scale = Math.max(1, Math.floor(Math.max(w, h) / 220));
@@ -140,21 +206,20 @@ const ImagePipeline = (() => {
     return top * (1 - ty) + bot * ty;
   }
 
-  function ensureBgCache(radius) {
-    const key = `${source.width}x${source.height}_${radius}`;
-    if (bgCache.key === key) return;
-    bgCache.key = key;
-    bgCache.r = estimateBackground(source.r, source.width, source.height, radius);
-    if (source.isGrayscale) {
-      bgCache.g = bgCache.r; bgCache.b = bgCache.r;
+  function ensureBgCacheFor(srcImg, cacheObj, radius) {
+    const key = `${srcImg.width}x${srcImg.height}_${radius}`;
+    if (cacheObj.key === key) return;
+    cacheObj.key = key;
+    cacheObj.r = estimateBackground(srcImg.r, srcImg.width, srcImg.height, radius);
+    if (srcImg.isGrayscale) {
+      cacheObj.g = cacheObj.r; cacheObj.b = cacheObj.r;
     } else {
-      bgCache.g = estimateBackground(source.g, source.width, source.height, radius);
-      bgCache.b = estimateBackground(source.b, source.width, source.height, radius);
+      cacheObj.g = estimateBackground(srcImg.g, srcImg.width, srcImg.height, radius);
+      cacheObj.b = estimateBackground(srcImg.b, srcImg.width, srcImg.height, radius);
     }
   }
 
   function computeAutoLevels() {
-    if (!source) return { black: 0, white: 100 };
     let total = 0;
     for (let i = 0; i < 256; i++) total += histogram[i];
     if (total === 0) return { black: 0, white: 100 };
@@ -167,27 +232,25 @@ const ImagePipeline = (() => {
     return { black: +(lo / 255 * 100).toFixed(1), white: +(hi / 255 * 100).toFixed(1) };
   }
 
-  function process(adjust, mcState = null) {
-    if (!source) return;
-    const w = source.width, h = source.height;
-    if (tonedCanvas.width !== w || tonedCanvas.height !== h) {
-      tonedCanvas.width = w; tonedCanvas.height = h;
+  function toneSourceToCanvas(srcImg, adjust, outCanvas, cacheObj, updateHist = false) {
+    const w = srcImg.width, h = srcImg.height;
+    if (outCanvas.width !== w || outCanvas.height !== h) {
+      outCanvas.width = w; outCanvas.height = h;
     }
-
     const useBg = adjust.bgFlatten && adjust.bgStrength > 0;
     const bgAlpha = useBg ? adjust.bgStrength / 100 : 0;
-    if (useBg) ensureBgCache(adjust.bgRadius || 55);
+    if (useBg) ensureBgCacheFor(srcImg, cacheObj, adjust.bgRadius || 55);
 
     const ch = adjust.channel || 'orig';
     const lut = LUTS[adjust.lut] || null;
-    const preserveRgb = (ch === 'orig' && !lut && !source.isGrayscale);
+    const preserveRgb = (ch === 'orig' && !lut && !srcImg.isGrayscale);
 
-    const black = Math.max(0, Math.min(0.99, adjust.black / 100));
-    const white = Math.max(black + 0.005, Math.min(1, adjust.white / 100));
+    const black = Math.max(0, Math.min(0.99, (adjust.black ?? 0) / 100));
+    const white = Math.max(black + 0.005, Math.min(1, (adjust.white ?? 100) / 100));
     const invSpan = 1 / (white - black);
-    const bright = adjust.brightness / 200;
-    const contr = adjust.contrast >= 0 ? (1 + adjust.contrast / 65) : Math.max(0.1, 1 + adjust.contrast / 100);
-    const gamma = Math.max(0.15, adjust.gamma);
+    const bright = (adjust.brightness || 0) / 200;
+    const contr = (adjust.contrast || 0) >= 0 ? (1 + (adjust.contrast || 0) / 65) : Math.max(0.1, 1 + (adjust.contrast || 0) / 100);
+    const gamma = Math.max(0.15, adjust.gamma || 1.0);
     const invGamma = 1 / gamma;
     const doGamma = Math.abs(gamma - 1.0) > 0.005;
     const invert = !!adjust.invert;
@@ -202,11 +265,11 @@ const ImagePipeline = (() => {
       return x;
     };
 
-    histogram.fill(0);
-    const ctx = tonedCanvas.getContext('2d');
+    if (updateHist) histogram.fill(0);
+    const ctx = outCanvas.getContext('2d');
     const imgData = ctx.createImageData(w, h);
     const out = imgData.data;
-    const srcR = source.r, srcG = source.g, srcB = source.b;
+    const srcR = srcImg.r, srcG = srcImg.g, srcB = srcImg.b;
 
     for (let y = 0; y < h; y++) {
       const yn = y / (h - 1 || 1);
@@ -216,22 +279,24 @@ const ImagePipeline = (() => {
         let rv = srcR[idx], gv = srcG[idx], bv = srcB[idx];
         if (useBg) {
           const xn = x / (w - 1 || 1);
-          const bgr = sampleBilinear(bgCache.r, xn, yn);
-          rv = Math.max(0, Math.min(1, rv - bgAlpha * (bgr - bgCache.r.mean)));
-          if (source.isGrayscale) { gv = rv; bv = rv; }
+          const bgr = sampleBilinear(cacheObj.r, xn, yn);
+          rv = Math.max(0, Math.min(1, rv - bgAlpha * (bgr - cacheObj.r.mean)));
+          if (srcImg.isGrayscale) { gv = rv; bv = rv; }
           else {
-            gv = Math.max(0, Math.min(1, gv - bgAlpha * (sampleBilinear(bgCache.g, xn, yn) - bgCache.g.mean)));
-            bv = Math.max(0, Math.min(1, bv - bgAlpha * (sampleBilinear(bgCache.b, xn, yn) - bgCache.b.mean)));
+            gv = Math.max(0, Math.min(1, gv - bgAlpha * (sampleBilinear(cacheObj.g, xn, yn) - cacheObj.g.mean)));
+            bv = Math.max(0, Math.min(1, bv - bgAlpha * (sampleBilinear(cacheObj.b, xn, yn) - cacheObj.b.mean)));
           }
         }
         let baseLum;
         if (ch === 'r') baseLum = rv;
         else if (ch === 'g') baseLum = gv;
         else if (ch === 'b') baseLum = bv;
-        else baseLum = source.isGrayscale ? rv : (0.299 * rv + 0.587 * gv + 0.114 * bv);
+        else baseLum = srcImg.isGrayscale ? rv : (0.299 * rv + 0.587 * gv + 0.114 * bv);
 
-        const bin = Math.max(0, Math.min(255, (baseLum * 255) | 0));
-        histogram[bin]++;
+        if (updateHist) {
+          const bin = Math.max(0, Math.min(255, (baseLum * 255) | 0));
+          histogram[bin]++;
+        }
 
         const o = idx * 4;
         if (preserveRgb) {
@@ -251,9 +316,87 @@ const ImagePipeline = (() => {
       }
     }
     ctx.putImageData(imgData, 0, 0);
+  }
 
+  function buildMarkerRefCanvas(key, adjust) {
+    const entry = markerRefSources.get(key);
+    if (!entry || !entry.rawCanvas) return null;
+    const out = document.createElement('canvas');
+    applyGeometry(entry.rawCanvas, null, out, adjust);
+    return out;
+  }
+
+  function process(adjust, mcState = null, wbState = null) {
+    // 1. WB Multi-Blot Stack Mode (each blot panel toned, rotated & cropped independently!)
+    if (wbState && wbState.enabled && Array.isArray(wbState.panels) && wbState.panels.length > 0) {
+      mcPanels = [];
+      const built = [];
+      const activeId = wbState.activePanelId || wbState.panels[0].id;
+      let activeMatched = false;
+
+      for (const p of wbState.panels) {
+        const entry = wbSources.get(p.id);
+        if (!entry) continue;
+        const pAdj = p.adjust || adjust;
+        const isAct = (p.id === activeId);
+        const pToned = document.createElement('canvas');
+        const pRot = document.createElement('canvas');
+        const pCrop = document.createElement('canvas');
+        const pRawCrop = document.createElement('canvas');
+
+        toneSourceToCanvas(entry.img, pAdj, pToned, entry.bgCache, isAct);
+        applyGeometry(pToned, pRot, pCrop, pAdj);
+        applyGeometry(entry.rawCanvas, null, pRawCrop, pAdj);
+
+        const mrCvs = buildMarkerRefCanvas(p.id, pAdj);
+
+        if (isAct) {
+          activeMatched = true;
+          rotatedCanvas.width = pRot.width; rotatedCanvas.height = pRot.height;
+          rotatedCanvas.getContext('2d').drawImage(pRot, 0, 0);
+          croppedCanvas.width = pCrop.width; croppedCanvas.height = pCrop.height;
+          croppedCanvas.getContext('2d').drawImage(pCrop, 0, 0);
+          rawCroppedCanvas.width = pRawCrop.width; rawCroppedCanvas.height = pRawCrop.height;
+          rawCroppedCanvas.getContext('2d').drawImage(pRawCrop, 0, 0);
+          mainMarkerRefCanvas = mrCvs;
+        }
+
+        if (p.visible !== false) {
+          built.push({
+            id: p.id,
+            title: p.title || '',
+            canvas: pCrop,
+            rawCanvas: pRawCrop,
+            rotatedCanvas: pRot,
+            markerRefCanvas: mrCvs,
+            markers: p.markers || [],
+            markerRef: p.markerRef || null
+          });
+        }
+      }
+
+      wbPanels = built;
+      if (!activeMatched && built.length) {
+        const b0 = built[0];
+        rotatedCanvas.width = b0.rotatedCanvas.width; rotatedCanvas.height = b0.rotatedCanvas.height;
+        rotatedCanvas.getContext('2d').drawImage(b0.rotatedCanvas, 0, 0);
+        croppedCanvas.width = b0.canvas.width; croppedCanvas.height = b0.canvas.height;
+        croppedCanvas.getContext('2d').drawImage(b0.canvas, 0, 0);
+        rawCroppedCanvas.width = b0.rawCanvas.width; rawCroppedCanvas.height = b0.rawCanvas.height;
+        rawCroppedCanvas.getContext('2d').drawImage(b0.rawCanvas, 0, 0);
+        mainMarkerRefCanvas = b0.markerRefCanvas;
+      }
+      processedGray = null;
+      rawGray = null;
+      return;
+    }
+
+    wbPanels = [];
+    if (!source) return;
+    toneSourceToCanvas(source, adjust, tonedCanvas, bgCache, true);
     applyGeometry(tonedCanvas, rotatedCanvas, croppedCanvas, adjust);
     applyGeometry(rawCanvas, null, rawCroppedCanvas, adjust);
+    mainMarkerRefCanvas = buildMarkerRefCanvas('main', adjust);
 
     // Multi-channel Fluorescence Composite & Panel Generation
     if (mcState && mcState.enabled && mcState.channels.length > 0) {
@@ -460,31 +603,43 @@ const ImagePipeline = (() => {
     return { rotatedCanvas, croppedCanvas, rawCroppedCanvas, tonedCanvas, rawCanvas };
   }
 
-  function serializeChannelSources() {
+  function serializeMapImages(entries) {
     const out = {};
-    for (const [id, src] of channelSources.entries()) {
-      const c = document.createElement('canvas');
-      c.width = src.width; c.height = src.height;
-      const ctx = c.getContext('2d');
-      const imgData = ctx.createImageData(src.width, src.height);
-      const d = imgData.data;
-      const n = src.width * src.height;
-      for (let i = 0; i < n; i++) {
-        d[i * 4]     = Math.max(0, Math.min(255, Math.round(src.r[i] * 255)));
-        d[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(src.g[i] * 255)));
-        d[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(src.b[i] * 255)));
-        d[i * 4 + 3] = 255;
-      }
-      ctx.putImageData(imgData, 0, 0);
+    for (const [id, src] of entries) {
+      const c = renderFloatToCanvas(src);
       out[id] = { fileName: src.fileName, bitDepth: src.bitDepth, dataUrl: c.toDataURL('image/png') };
     }
     return out;
   }
 
+  function serializeChannelSources() {
+    return serializeMapImages(channelSources.entries());
+  }
+
+  function serializeWbSources() {
+    return serializeMapImages(Array.from(wbSources.entries()).map(([id, e]) => [id, e.img]));
+  }
+
+  function serializeMarkerRefSources() {
+    return serializeMapImages(Array.from(markerRefSources.entries()).map(([id, e]) => [id, e.img]));
+  }
+
+  function getWbRotatedDims(id, adjust = null) {
+    const entry = wbSources.get(id);
+    if (!entry || !entry.img) return null;
+    const swap = adjust && ((adjust.rotate90 || 0) % 180 !== 0);
+    return {
+      width: swap ? entry.img.height : entry.img.width,
+      height: swap ? entry.img.width : entry.img.height
+    };
+  }
+
   return {
-    setSource, getSource, getHistogram, computeAutoLevels,
+    setSource, getSource, clearSource, getHistogram, computeAutoLevels,
     process, getCanvases, getProcessedGray, getRawGray, sampleIntensityAt,
-    setChannelSource, getChannelSource, removeChannelSource, clearChannelSources,
-    getMcPanels, serializeChannelSources
+    setChannelSource, getChannelSource, removeChannelSource, clearChannelSources, getMcPanels,
+    setMarkerRefSource, getMarkerRefSource, removeMarkerRefSource, clearMarkerRefSources, getMainMarkerRefCanvas,
+    setWbSource, getWbSource, removeWbSource, clearWbSources, getWbPanels, getWbRotatedDims,
+    serializeChannelSources, serializeWbSources, serializeMarkerRefSources
   };
 })();

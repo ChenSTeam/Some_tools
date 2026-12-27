@@ -1,16 +1,17 @@
 // Silent Static GitHub Auto-Update Checker (ChenSTeam/Some_tools — versions.json)
-// 基于 GitHub 静态 versions.json 的静默自动查更新模块（纯前端、离线零报错、多镜像回退）
+// 基于 GitHub 静态 versions.json 的静默自动查更新模块（并行镜像竞速、离线零报错、区分 404 与离线）
 
 const AutoUpdater = (() => {
   const TOOL_ID = 'GelTool';
   const REPO_URL = 'https://github.com/ChenSTeam/Some_tools';
   const SKIP_KEY = 'geltool_skip_update_ver';
-  const FETCH_TIMEOUT_MS = 4500;
+  const FETCH_TIMEOUT_MS = 5500;
 
   // Ordered static manifest endpoints (all CORS-enabled for file:// and https://)
   const MANIFEST_URLS = [
     'https://raw.githubusercontent.com/ChenSTeam/Some_tools/main/versions.json',
     'https://cdn.jsdelivr.net/gh/ChenSTeam/Some_tools@main/versions.json',
+    'https://fastly.jsdelivr.net/gh/ChenSTeam/Some_tools@main/versions.json',
     'https://chensteam.github.io/Some_tools/versions.json'
   ];
 
@@ -23,7 +24,6 @@ const AutoUpdater = (() => {
     return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
   }
 
-  // Returns >0 if a > b, <0 if a < b, 0 if equal
   function compareSemver(a, b) {
     const pa = parseSemver(a), pb = parseSemver(b);
     for (let i = 0; i < 3; i++) {
@@ -44,10 +44,13 @@ const AutoUpdater = (() => {
     try {
       const res = await fetch(url, {
         method: 'GET',
-        cache: 'no-store',
         signal: ctrl ? ctrl.signal : undefined
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) {
+        const err = new Error('HTTP ' + res.status);
+        err.httpStatus = res.status;
+        throw err;
+      }
       return await res.json();
     } finally {
       if (timer) clearTimeout(timer);
@@ -65,38 +68,62 @@ const AutoUpdater = (() => {
     } catch {}
   }
 
+  // Race all mirrors in parallel — resolves on first valid manifest, otherwise summarizes errors
+  function raceMirrors(urls, bust) {
+    return new Promise((resolve) => {
+      let settled = false;
+      let remaining = urls.length;
+      const errors = [];
+
+      urls.forEach((base) => {
+        fetchJsonWithTimeout(`${base}?t=${bust}`, FETCH_TIMEOUT_MS)
+          .then((json) => {
+            if (settled) return;
+            if (json && json.tools && json.tools[TOOL_ID] && json.tools[TOOL_ID].version) {
+              settled = true;
+              resolve({ ok: true, data: json.tools[TOOL_ID], sourceUrl: base });
+              return;
+            }
+            errors.push({ url: base, httpStatus: 200, message: 'Invalid manifest schema' });
+            remaining--;
+            if (remaining === 0 && !settled) resolve({ ok: false, errors });
+          })
+          .catch((err) => {
+            if (settled) return;
+            errors.push({ url: base, httpStatus: err && err.httpStatus ? err.httpStatus : 0, message: err ? err.message : 'Network error' });
+            remaining--;
+            if (remaining === 0 && !settled) resolve({ ok: false, errors });
+          });
+      });
+    });
+  }
+
   async function check(opts = {}) {
     const silent = !!opts.silent;
     const localVer = formatVer(typeof GELTOOL_VERSION !== 'undefined' ? GELTOOL_VERSION : 'v1.0.0');
 
     if (silent && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return { status: 'offline', localVer };
+      return { status: 'offline', localVer, repoUrl: REPO_URL };
     }
     if (checking && lastResult) return lastResult;
     checking = true;
 
     const bust = opts.force ? Date.now() : Math.floor(Date.now() / 60000);
-    let data = null;
-    let sourceUrl = '';
-    for (const base of MANIFEST_URLS) {
-      try {
-        const json = await fetchJsonWithTimeout(`${base}?t=${bust}`, FETCH_TIMEOUT_MS);
-        if (json && json.tools && json.tools[TOOL_ID]) {
-          data = json.tools[TOOL_ID];
-          sourceUrl = base;
-          break;
-        }
-      } catch {
-        // Silently try next mirror
-      }
-    }
+    const outcome = await raceMirrors(MANIFEST_URLS, bust);
     checking = false;
 
-    if (!data || !data.version) {
-      lastResult = { status: 'offline', localVer, repoUrl: REPO_URL };
+    if (!outcome.ok) {
+      const any404 = (outcome.errors || []).some(e => e.httpStatus === 404);
+      lastResult = {
+        status: any404 ? 'not_found' : 'offline',
+        localVer,
+        repoUrl: REPO_URL,
+        errors: outcome.errors || []
+      };
       return lastResult;
     }
 
+    const data = outcome.data;
     const remoteVer = formatVer(data.version);
     const hasUpdate = compareSemver(remoteVer, localVer) > 0;
     const skipped = getSkippedVersion() === remoteVer;
@@ -113,21 +140,24 @@ const AutoUpdater = (() => {
       cdnDownloadUrl: data.cdnDownloadUrl || `https://cdn.jsdelivr.net/gh/ChenSTeam/Some_tools@main/${TOOL_ID}/${TOOL_ID}.html`,
       pageUrl: data.pageUrl || `${REPO_URL}/blob/main/${TOOL_ID}/${TOOL_ID}.html`,
       repoUrl: data.repoUrl || REPO_URL,
-      sourceUrl
+      sourceUrl: outcome.sourceUrl
     };
     return lastResult;
   }
 
-  // Download latest standalone HTML directly; fallback to opening GitHub file page
   async function downloadLatest(info) {
-    const urls = [info?.downloadUrl, info?.cdnDownloadUrl].filter(Boolean);
+    const urls = [
+      info?.downloadUrl,
+      info?.cdnDownloadUrl,
+      `https://fastly.jsdelivr.net/gh/ChenSTeam/Some_tools@main/${TOOL_ID}/${TOOL_ID}.html`
+    ].filter(Boolean);
     for (const url of urls) {
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
         let res;
         try {
-          res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+          res = await fetch(`${url}?t=${Date.now()}`, { signal: ctrl ? ctrl.signal : undefined });
         } finally {
           if (timer) clearTimeout(timer);
         }
@@ -144,9 +174,7 @@ const AutoUpdater = (() => {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
         return true;
-      } catch {
-        // Fallback to next URL
-      }
+      } catch {}
     }
     window.open(info?.pageUrl || REPO_URL, '_blank', 'noopener');
     return false;

@@ -8,100 +8,101 @@
 
 ## English
 
-**GelTool** is a **pure client-side, single-file, zero-dependency** web studio for processing and annotating electrophoresis gel images — designed for **DNA agarose gels (EtBr / GelRed / SYBR)**, **SDS-PAGE protein gels (Coomassie / Silver)**, **Western blots (ECL chemiluminescence)**, and **multi-channel fluorescence merge & collages**.
+**GelTool** is a **pure client-side, single-file, zero-dependency** web studio for processing, annotating, and quantifying electrophoresis gel images — designed for **DNA agarose gels (EtBr / GelRed / SYBR)**, **SDS-PAGE protein gels (Coomassie / Silver)**, **Western blots (ECL chemiluminescence)**, and **multi-channel fluorescence merge & collages**.
 
-Everything runs 100% locally inside your browser with zero data upload. Double-click `GelTool.html` offline or host it on GitHub Pages. The UI supports clean one-click **English / 中文** switching and **Dark / Light** themes.
+All processing runs 100% locally in your browser with zero image uploads. Double-click `GelTool.html` offline or open it directly via GitHub Pages. The interface supports one-click **English / 中文** switching, **Dark / Light** themes, and silent GitHub update notifications.
 
 ### Key Features
 
-1. **Multi-Channel Fluorescence Merge & Collage**
-   - Import multiple fluorescence channels at once (including 8/16-bit TIFF; drag-and-drop multiple files directly to enter multi-channel mode).
-   - Independent per-channel pseudocolor, visibility, Min/Max levels, gain, invert, and pixel-level X/Y shift alignment (`±40 px`).
-   - 3 blend modes (`Screen/Add`, `Max`, `Multiply`) and 4 publication layouts (`Merge Only`, `Horizontal Split`, `Vertical Stack`, `2×2 Grid`).
-2. **Auto-Fit Unclipped Canvas & Manual Sizing**
-   - Exact text-measured bounding-box auto-fit guarantees rotated lane labels, treatment matrices, markers, and free annotations outside the gel edge are never clipped.
-   - Switch to manual margins (`Top / Bottom / Left / Right`) anytime with `+30px / -20px` and one-click **Auto-Fit Unclipped**.
-3. **Scientific Non-Destructive Adjustments & Native 16-bit TIFF**
-   - Pure-JS 8/16/32-bit TIFF decoder (Uncompressed / PackBits / Deflate / Predictor) preserving full 16-bit camera dynamic range, plus PNG / JPG / WebP and `Ctrl+V` clipboard paste.
-   - One-click gel presets, interactive log-scale histogram & levels, brightness/contrast, gamma (with linear/nonlinear academic integrity indicator), RGB channel extraction (Red channel for Coomassie), background flattening, 0.1° fine rotation with leveling grid, non-destructive crop, and split Raw-vs-Edited comparison.
-4. **Interactive Treatment Matrix (`− / + / Blank`), Lanes & Marker Rulers**
-   - **Treatment Matrix**: Put treatment names on the left and click cells to cycle **`−` → `+` → `blank`** (right-click for custom text such as `++` or `10 μM`), or click cells directly on the canvas! Includes quick templates (`2×2 (−/+)`, `Dose`, `Clear Lane 1 (M)`), row reordering, optional divider rules, and independent toggling/positioning of lane names (`Above Gel`, `Above Matrix`, `Below Gel`, or hidden for clean minimalist figures).
-   - **MW / Size Marker Rulers**: Built-in `DL2000`, `DL5000`, `DL15000`, `100 bp`, `1 kb`, `Protein 10–180 / 10–250 / 15–130 kDa`. Drag ticks vertically on canvas with a full-gel horizontal green alignment guide.
-   - **Analysis**: Piecewise log-linear band size estimator (`bp / kDa`, with $R^2$) and local-background-subtracted band densitometry with equal-box cloning and CSV export.
-5. **Multi-Format Export & One-Click Copy to Adobe Illustrator (AI)**
-   - Export **PNG** (`1×–4×`), **Editable Vector PDF** (lossless FlateDecode embedded gel panels + editable Latin/CJK vector text + vector ticks/arrows), **Layered SVG**, **JPG**, **WebP**, and editable project files (`.geltool.json`).
-   - **Copy to AI**: Copies Illustrator-optimized layered SVG directly to clipboard — press `Ctrl+V` in **Adobe Illustrator / Figma / Inkscape** to edit separate layers (`Gel_Images`, `Lane_Labels`, `Condition_Matrix`, `Group_Brackets`, `Markers`, `Annotations`).
+1. **Multi-WB Vertical Stack Collage & Fluorescence Multi-Channel Merge**
+   - **WB Stack Collage**: Stack multiple Western blot strips (e.g., target proteins + Tubulin/GAPDH loading controls) at a unified width with shared top lane labels, treatment matrix, and group brackets (`⊓` bracket or `—` underline style). Click any strip to independently adjust levels, rotation, crop, and per-strip Marker rulers; includes zero-distortion **Uniform Crop** (`Match Height`, `Sync Exact Crop`, `Lock Strip Ratio`), unified antibody title placement + X/Y fine-tuning (or direct canvas drag), and top-only `kDa` header toggle.
+   - **Multi-Channel Fluorescence Merge**: Import or drag-and-drop multiple fluorescence channel images at once (supports 8/16-bit TIFF, PNG, JPG, WebP) with independent pseudocolor, levels, gain, invert, pixel-level X/Y registration (`±40 px`), 3 blend modes (`Screen/Add`, `Max`, `Multiply`), and 4 layouts (`Merge Only`, `Horizontal`, `Vertical`, `2×2 Grid`).
+2. **Non-Destructive Adjustments, Crop-Locked Markers & PS-Style History**
+   - Pure-JS 8/16/32-bit TIFF decoder preserving full 16-bit camera dynamic range, plus `Ctrl+V` clipboard paste.
+   - Gel presets, interactive log histogram & levels, brightness/contrast, gamma (with linear/nonlinear academic integrity badge), RGB channel extraction, background flattening, 0.1° fine rotation with leveling grid, and Raw-vs-Edited split comparison.
+   - **Crop-Locked Calibration**: Cropping or resetting crop automatically remaps Marker bands, lane positions, measurements, ROIs, and annotations in physical gel coordinates so calibration never drifts.
+   - **Photoshop-Style Edit History (`Ctrl+H`)**: Floating history panel recording up to 60 named steps for one-click jump back/forward, plus safe confirmation dialogs for **Reset All** and **Back to Home**.
+3. **Zero-Jump Auto-Fit Canvas & Interactive Scrollbars**
+   - Exact text-measured bounding-box auto-fit guarantees labels and annotations outside the gel edge are never clipped, while keeping the gel anchored on screen with zero viewport jump as margins grow.
+   - Interactive horizontal/vertical canvas scrollbars plus optional manual margin sizing (`Top / Bottom / Left / Right`).
+4. **Unified Lane Alignment, Treatment Matrix (`− / + / Blank`) & Marker Rulers**
+   - **Top-Level Lane Grid Alignment**: Align non-uniform gel lanes horizontally in **Single Lane** or **Move All** mode (drag lane labels, matrix columns, or vertical alignment guides directly on canvas, or nudge/scale all lanes from the panel) — synchronized across Lane Labels, Treatment Matrix columns, and Group Brackets.
+   - **Interactive 3-Mode Treatment Matrix & In-Place Chinese IME Editing**: Supports `±` binary symbol rows (click to cycle `−` → `+` → `blank`), `Aa` number/text spreadsheet rows (`Tab` navigation & `Ctrl+V` row paste from Excel), and `◢` concentration/time wedge triangles, plus full Chinese label support and double-click in-place canvas editing.
+   - **MW / Size Marker Rulers & Marker Reference Photo Overlay**: Built-in DNA (`DL2000`, `DL5000`, `DL15000`, `100 bp`, `1 kb`) and Protein (`10–180`, `10–250`, `15–130 kDa`) ladders (left-aligned by default) with full-gel horizontal alignment guides, draggable unit headers, and **Marker Reference Photo Overlay** — superimpose a white-light/colorimetric prestained Marker photo directly onto the ECL blot (auto-synced with rotation & crop, auto-hidden on export by default) to place kDa ticks accurately.
+5. **Bio-Rad-Style Multi-Band Densitometry & MW Estimation**
+   - **Band Size Estimator**: Piecewise log-linear fit from calibrated Marker bands (with $R^2$).
+   - **Single-ROI Multi-Band Peak Splitting**: Automatically detects and quantifies multiple stacked bands inside a single vertical lane ROI (adjustable sensitivity, draggable horizontal band boundaries on canvas, custom band naming, and per-band `★` reference selection).
+   - **5 Background Subtraction Modes**: Local Top/Bottom strip (with visual sampling preview), Local Perimeter Ring, Manual Blank BG Box, 1D Linear Valley Baseline, and None; measures directly on **Raw Linear Grayscale** by default.
+   - **Multi-Group & Loading Control Normalization**: Independent statistics per band group (`n`, `Σ`, `Mean ± SD`, `Band %`, `Rel. Qty`), optional `Ctrl` loading-control normalization, 1D Profile / Band Bar / Lane Bar charts, full Bio-Rad-style Data Table modal, and one-click CSV / Excel TSV copy.
+6. **Editable Vector PDF, Layered SVG & Copy to Illustrator (AI)**
+   - Export **PNG** (`1×–4×`), **Editable Vector PDF** (lossless FlateDecode embedded gel panels + editable Latin/CJK vector text & graphics), **Layered SVG**, **JPG**, **WebP**, and `.geltool.json` project files.
+   - **Copy to AI**: Copies layered SVG directly to clipboard — press `Ctrl+V` in **Adobe Illustrator / Figma / Inkscape** to edit organized vector layers (`Gel_Images`, `Lane_Labels`, `Condition_Matrix`, `Group_Brackets`, `Markers`, `Annotations`).
 
-### Shortcuts
+### Keyboard Shortcuts
 
 | Shortcut | Action |
 |---|---|
 | `Ctrl+V` | Paste image from clipboard |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+H` | Toggle Edit History panel |
 | `Wheel` / `Space + Drag` | Zoom / Pan canvas |
 | `V` / `H` / `C` | Select / Pan / Crop |
 | `M` / `L` | Marker Ruler / Lane Alignment |
 | `A` / `K` / `P` / `R` / `T` | Arrow / Triangle / Side Pointer / Box / Text |
 | `D` | Densitometry ROI |
-| `Delete` / `Esc` | Delete selected / Exit current mode |
+| `Delete` / `Esc` | Delete selected / Close modal or exit mode |
 
-### Rebuild from Source
+### Build from Source
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-### Changelog
-- **`v1.0.0`**: Initial release with non-destructive 16-bit TIFF gel processing, multi-channel fluorescence collage, auto-fit/manual canvas sizing, interactive `− / + / blank` treatment matrix, MW/bp estimator, densitometry, editable vector PDF/SVG export, Copy-to-AI, and bilingual EN/ZH UI.
+### Author & Credits
 
-### Credits & Contributions
-- **Requirements & Lab Workflow Design**: Repository Author
-- **Architecture, Implementation (16-bit TIFF decoder, multi-channel engine, vector PDF/SVG exporter, UI) & Documentation**: Co-developed with **Antigravity** (Google DeepMind)
+- **Author**: **Chen Yulin**
+- **Co-developed with**: **Antigravity** (Google DeepMind)
 
 ---
 
 ## 中文
 
-**GelTool** 是一款面向生命科学实验人员的**纯前端、单文件、零依赖**通用胶图处理与学术发表排版工坊，适用于 **DNA 琼脂糖胶 (EtBr / GelRed / SYBR)**、**SDS-PAGE 蛋白胶 (考马斯亮蓝 / 银染)**、**Western Blot (ECL 化学发光)** 以及 **多通道荧光凝胶/印迹合并与拼图**。
+**GelTool** 是一款面向生命科学实验人员的**纯前端、单文件、零依赖**通用胶图处理、排版与定量分析工坊，适用于 **DNA 琼脂糖胶 (EtBr / GelRed / SYBR)**、**SDS-PAGE 蛋白胶 (考马斯亮蓝 / 银染)**、**Western Blot (ECL 化学发光)** 以及 **多通道荧光凝胶/印迹合并与拼图**。
 
-所有计算 100% 在本地浏览器内存完成，**绝不上传任何实验图像**。可直接双击 `GelTool.html` 离线使用，或托管在 GitHub Pages 在线分享；界面支持一键切换纯**中文 / English** 与**深色 / 浅色**主题。
+所有图像处理与定量计算均 100% 在本地浏览器完成，**绝不上传任何实验数据**。下载 `GelTool.html` 双击即可离线使用，也可通过 GitHub Pages 在线打开；支持一键切换**中文 / English**、**深色 / 浅色**主题与 GitHub 静默检查更新。
 
 ### 核心功能
 
-1. **荧光多通道合并与学术拼图**
-   - 支持一次导入或拖入多张通道图（支持 8/16-bit TIFF），每个通道独立调节伪彩颜色、显隐、Min/Max 色阶、增益、反色及 X/Y 像素微调对齐（`±40 px`）。
-   - 支持 3 种融合模式（荧光相加 / 最大值 / 正片叠底）与 4 种拼图排版（仅 Merge / 水平并排 / 垂直堆叠 / 2×2 网格）。
-2. **自动防裁切画布与手动尺寸控制**
-   - 通过真实字体度量计算旋转泳道名、处理矩阵、Marker 与胶图外自由标注的完整包围盒，自动扩展画布确保**任何标记绝不被裁切**；亦可随时切换手动四向留白控制或一键防裁切。
-3. **科学级非破坏性调节与原生 16-bit TIFF 支持**
-   - 纯 JS 解码 8/16/32-bit TIFF（Uncompressed / PackBits / Deflate / Predictor），完整保留 Bio-Rad / Tanon / ImageQuant 成像仪 16-bit 动态范围，同时支持 PNG / JPG / WebP 与 `Ctrl+V` 直接粘贴。
-   - 提供一键凝胶预设、交互式对数直方图与色阶、亮度/对比度、Gamma（含学术线性/非线性合规提示）、RGB 通道提取（红通道增强考马斯蓝）、背景均一化、0.1° 微调旋转与辅助线、非破坏性裁剪、原图分屏对比。
-4. **交互式实验处理矩阵 (`− / + / 空`)、泳道与 Marker 标尺**
-   - **实验处理矩阵**：左侧写处理名称，右侧每条泳道以 **`−` / `+` / 空** 表示，画面极简清晰。左键点击格子（或**直接点击画布对应位置**）即可循环切换 `− → + → 空`，右键输入自定义数值（如 `++` / `10 μM`）；内置 `2×2 组合`、`梯度模板`、`清空第1道(M)` 快捷按钮、分隔线与标题对齐选项，且泳道名可独立隐藏或置于胶图上方/矩阵上方/胶图下方。
-   - **Marker 标尺**：内置 `DL2000`、`DL5000`、`DL15000`、`100 bp`、`1 kb`、`Protein 10–180 / 10–250 / 15–130 kDa`，画布直接拖动刻度线并附带贯穿全胶的绿色对齐线。
-   - **轻量定量分析**：基于已校准 Marker 进行分段对数线性分子量/片段大小估算（附 $R^2$），以及局部背景扣除的条带灰度定量（支持等宽复制到下一泳道与 CSV 导出）。
-5. **多格式导出与一键复制到 Adobe Illustrator (AI) 分层编辑**
-   - 支持保存 **PNG (1×–4×)**、**可编辑矢量 PDF**（无损 FlateDecode 嵌入胶图 + 可编辑中英文矢量文字与线条）、**分层 SVG**、**JPG**、**WebP** 与完整工程文件 **`.geltool.json`**。
-   - **复制到 AI**：点击顶栏「复制到 AI」，直接到 **Adobe Illustrator / Figma / Inkscape** 按 **`Ctrl+V`** 即可粘贴包含 `Gel_Images`、`Lane_Labels`、`Condition_Matrix`、`Group_Brackets`、`Markers`、`Annotations` 等独立可编辑图层的完整矢量图。
+1. **WB 多条带垂直拼图与荧光多通道合并**
+   - **WB 多条带垂直拼图**：将多张不同 WB 条带（如目标蛋白 + 内参 Tubulin/GAPDH）按统一栏宽垂直对齐堆叠，共享顶部泳道名、处理矩阵与分组标注（支持 `⊓` 分组括号与 `—` 下划线）。点击任意条带即可独立调节色阶、旋转、裁剪与该条带的 Marker 标尺；提供无拉伸**统一裁剪尺寸**（一键统一等高 / 同步当前裁剪框 / 锁定等高裁剪）、抗体标题统一位置与 X/Y 微调（支持画布直接拖动与双击改名），以及仅顶部显示 `kDa` 单位头选项。
+   - **荧光多通道合并与拼图**：支持一次导入或拖入多张通道图（支持 8/16-bit TIFF、PNG、JPG、WebP），独立调节伪彩、显隐、色阶、增益、反色及 X/Y 像素微调对齐（`±40 px`），支持 3 种融合模式与 4 种排版。
+2. **非破坏性调节、裁剪坐标锁定与 PS 风格历史记录**
+   - 纯 JS 解码 8/16/32-bit TIFF 完整保留成像仪 16-bit 动态范围，同时支持 `Ctrl+V` 剪贴板直接粘贴。
+   - 提供凝胶预设、对数直方图与色阶、亮度/对比度、Gamma（含线性/非线性学术合规标识）、通道提取、背景均一化、0.1° 微调旋转与辅助线、原图分屏对比。
+   - **裁剪锁定 Marker 坐标**：裁剪或恢复全图时自动按物理像素坐标重映射 Marker 刻度、泳道、测点、定量框与标注，校准位置绝不偏移。
+   - **PS 风格悬浮编辑历史 (`Ctrl+H`)**：记录多达 60 步具名操作，点击任意节点自由回退/前进；顶栏提供带防误操作确认弹窗的 **「一键还原」** 与 **「退回首页」**。
+3. **零跳动自动防裁切画布与双向滚动条**
+   - 依据真实字体度量自动扩展画布边界，确保旋转泳道名、处理矩阵、Marker 与胶图外标注绝不被裁切；扩展画布时胶图在屏幕中保持锚定零跳动，并配备交互式水平/垂直滚动条及手动四向留白模式。
+4. **顶层统一泳道对齐、处理矩阵 (`− / + / 空`) 与 Marker 标尺**
+   - **顶层泳道网格对齐**：不依赖是否显示泳道名，统一控制泳道名、实验处理矩阵与分组括号的水平对齐；支持**单个泳道**与**总体平移/缩放**，可在画布上直接左右拖动泳道名、矩阵列或垂直对齐线精准对位。
+   - **三模式交互式实验处理矩阵与中文就地编辑**：支持 `±` 符号行（点选循环 `− → + → 空`）、`Aa` 数值/文字行（支持 `Tab` 跳格与从 Excel `Ctrl+V` 整行粘贴）与 `◢` 浓度/时间梯度三角行；全面支持中文泳道名与画布双击就地编辑。
+   - **标准品 Marker 标尺与 Marker 对齐参考照叠加**：内置 DNA（`DL2000 / DL5000 / DL15000 / 100 bp / 1 kb`）与蛋白（`10–180 / 10–250 / 15–130 kDa`）模板（默认位于左侧），支持贯穿全胶的水平对齐线；可将白光/彩色预染 Marker 照片直接叠加到显影照上（自动同步旋转与裁剪、默认导出自动隐藏），精准对齐 kDa 刻度。
+5. **类 Bio-Rad 单框多条带灰度定量与分子量估算**
+   - **分子量 / 片段大小估算**：基于已校准 Marker 进行分段对数线性拟合（附 $R^2$）。
+   - **单框多条带自动分峰**：在单个纵向泳道框内自动识别并分开统计多条堆叠条带，支持分峰灵敏度调节、画布直接拖拽分带边界、手动添加/删除分带、自定义条带命名，以及对**任意单个条带设为基准 (`★`)** 计算相对定量 (`Rel. Qty`) 与同框占比 (`Band %`)。
+   - **5 种减背景模式**：局部上下背景（带画布采样区可视化）、局部四周环状背景、手动空白背景框 (`BG`)、1D 峰线性基线扣除与不减背景；默认基于未调节的**原始线性灰度**计算。
+   - **多组统计与内参归一化**：支持多条带分组独立统计、指定内参组 (`Ctrl`) 自动计算目标/内参归一化倍数，提供 `1D 轮廓 / 分带柱图 / 泳道柱图` 切换、类 Bio-Rad 完整数据表弹窗及一键复制 CSV / Excel (TSV)。
+6. **矢量 PDF / 分层 SVG 与一键复制到 Illustrator (AI)**
+   - 支持导出 **PNG (1×–4×)**、**可编辑矢量 PDF**（无损嵌入胶图 + 可编辑中英文矢量文字与线条）、**分层 SVG**、**JPG**、**WebP** 与工程文件 `.geltool.json`。
+   - **复制到 AI**：点击顶栏「复制到 AI」，在 **Adobe Illustrator / Figma / Inkscape** 中按 `Ctrl+V` 即可直接粘贴含独立可编辑图层（`Gel_Images`、`Lane_Labels`、`Condition_Matrix`、`Group_Brackets`、`Markers`、`Annotations`）的完整矢量图。
 
-### 目录结构与重新打包
+### 从源码构建
 
-```text
-GelTool/
-├── GelTool.html        # 单文件独立网页版（直接双击打开，或托管至 GitHub Pages）
-├── README.md           # 中英双语说明文档
-├── build.ps1           # 打包脚本（合并 src/ 为单文件 GelTool.html）
-└── src/                # 模块化源码
-```
-
-修改 `src/` 源码后，在 `GelTool/` 目录运行：
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-### 版本记录
-- **`v1.0.0`**：首个完整版本，涵盖 16-bit TIFF 解码、非破坏性胶图调节、荧光多通道合并与拼图、自动防裁切/手动画布控制、交互式 `− / + / 空` 实验处理矩阵、Marker 标尺与分子量估算、灰度定量、可编辑矢量 PDF/SVG 导出、一键复制到 AI 分层编辑及中英双语界面切换。
+### 作者与致谢
 
-### 贡献与致谢
-- **需求提出、实验场景设计与功能规划**：仓库作者
-- **系统架构、核心代码实现（16-bit TIFF 解码、多通道拼图、纯 JS 矢量 PDF/SVG 导出、交互界面）与文档撰写**：由 **Antigravity**（Google DeepMind）协作完成
+- **作者**：**Chen Yulin**
+- **协作开发**：**Antigravity**（Google DeepMind）

@@ -431,6 +431,7 @@ const GelAnalysis = (() => {
     // Quantify EVERY sub-band separately!
     const bands = [];
     let bandsNetTotal = 0;
+    const savedNames = roi.bandNames || {};
     rawBands.forEach((sb, bi) => {
       const r0 = Math.max(0, Math.min(rh - 1, Math.floor(sb.y0 * rh)));
       const r1 = Math.max(r0 + 1, Math.min(rh, Math.ceil(sb.y1 * rh)));
@@ -455,11 +456,13 @@ const GelAnalysis = (() => {
       const yPeakRel = (bPeakRow + 0.5) / rh;
       const gelYNorm = roi.y + yPeakRel * roi.h;
       const est = markers ? estimateSize(gelYNorm, markers) : null;
+      const bId = sb.id || `${roi.id}_b${bi + 1}`;
 
       bandsNetTotal += bNet;
       bands.push({
-        id: sb.id || `${roi.id}_b${bi + 1}`,
+        id: bId,
         index: bi + 1,
+        name: sb.name || savedNames[bId] || savedNames[bi] || '',
         y0: sb.y0,
         y1: sb.y1,
         yPeak: +yPeakRel.toFixed(4),
@@ -472,8 +475,11 @@ const GelAnalysis = (() => {
         bgTotal: bBgVol,
         netIntDen: bNet,
         peakHeight: Math.max(0, bPeakVal),
-        bandPct: 0, // filled below
+        bandPct: 0,
         relQty: 1,
+        ctrlRatio: null,
+        ctrlNorm: null,
+        isRef: false,
         color: BAND_PALETTE[bi % BAND_PALETTE.length]
       });
     });
@@ -509,7 +515,10 @@ const GelAnalysis = (() => {
     const cfg = analysis.densConfig;
     const rois = analysis.rois;
     const groups = analysis.groups;
-    const activeMarkers = markers || (typeof appState !== 'undefined' ? appState.markers : null);
+    const activeMarkers = markers
+      || (typeof getActiveEditTarget === 'function' && typeof appState !== 'undefined'
+        ? getActiveEditTarget(appState).markers
+        : (typeof appState !== 'undefined' ? appState.markers : null));
 
     // Step 1: Compute manual BG ROIs first
     const bgByGroupAcc = {};
@@ -615,6 +624,9 @@ const GelAnalysis = (() => {
         r.ctrlNorm = null;
         for (const b of (r.bands || [])) {
           b.relQty = (b.netIntDen || 0) / refSubVal;
+          b.isRef = !!(refSub && b.id === refSub.id);
+          b.ctrlRatio = null;
+          b.ctrlNorm = null;
         }
       }
 
@@ -626,7 +638,7 @@ const GelAnalysis = (() => {
       };
     }
 
-    // Step 4: Optional Loading Control normalization (Target / Control per lane)
+    // Step 4: Optional Loading Control normalization (Target / Control per lane & per sub-band)
     const ctrlGroup = groups.find(g => g.isControl);
     if (ctrlGroup) {
       const ctrlRois = groupBandMap[ctrlGroup.id] || [];
@@ -638,6 +650,9 @@ const GelAnalysis = (() => {
             const cRoi = ctrlRois[idx];
             if (cRoi && cRoi.netIntDen > 1e-6) {
               r.ctrlRatio = (r.netIntDen || 0) / cRoi.netIntDen;
+              for (const b of (r.bands || [])) {
+                b.ctrlRatio = (b.netIntDen || 0) / cRoi.netIntDen;
+              }
             }
           });
           const refRoi = gRois.find(r => r.id === g.refRoiId) || gRois[0];
@@ -645,6 +660,14 @@ const GelAnalysis = (() => {
           if (refRatio) {
             for (const r of gRois) {
               if (r.ctrlRatio !== null) r.ctrlNorm = r.ctrlRatio / refRatio;
+            }
+          }
+          const allSubs = gRois.flatMap(r => r.bands || []);
+          const refSub = allSubs.find(b => b.id === g.refBandId) || allSubs[0];
+          const refSubCtrl = (refSub && refSub.ctrlRatio && refSub.ctrlRatio > 1e-9) ? refSub.ctrlRatio : null;
+          if (refSubCtrl) {
+            for (const b of allSubs) {
+              if (b.ctrlRatio !== null) b.ctrlNorm = b.ctrlRatio / refSubCtrl;
             }
           }
         }
@@ -687,7 +710,8 @@ const GelAnalysis = (() => {
     const groupRois = signalRois.filter(r => r.groupId === groupObj.id);
     const hasCtrlNorm = groupRois.some(r => r.ctrlNorm !== null && r.ctrlNorm !== undefined);
 
-    if (cfg.chartMode === 'profile' || groupRois.length < 2) {
+    const mode = cfg.chartMode || 'profile';
+    if (mode === 'profile') {
       if (!sel || !sel._sigProfile || !sel._sigProfile.length) return;
       const sig = sel._sigProfile;
       const bg = sel._sigBgProfile || new Float32Array(sig.length);
@@ -704,7 +728,6 @@ const GelAnalysis = (() => {
       const toY = (v) => padT + ch - (Math.max(0, v) / maxV) * ch;
 
       const bands = sel.bands || [];
-      // Shade EACH detected sub-band peak in its own Bio-Rad color!
       if (bands.length) {
         bands.forEach((b) => {
           const r0 = Math.max(0, Math.min(n - 1, Math.floor(b.y0 * n)));
@@ -726,13 +749,12 @@ const GelAnalysis = (() => {
             ctx.lineTo(toX(i), toY(bv));
           }
           ctx.closePath();
-          ctx.fillStyle = hexToRgba(b.color, isSelB ? 0.52 : 0.30);
+          ctx.fillStyle = hexToRgba(b.color, isSelB ? 0.54 : 0.30);
           ctx.fill();
 
-          // Vertical split markers
           ctx.save();
           ctx.strokeStyle = hexToRgba(b.color, 0.72);
-          ctx.lineWidth = isSelB ? 1.5 : 0.9;
+          ctx.lineWidth = isSelB ? 1.6 : 0.9;
           ctx.setLineDash([2, 2]);
           ctx.beginPath();
           ctx.moveTo(toX(r0), padT); ctx.lineTo(toX(r0), padT + ch);
@@ -740,16 +762,14 @@ const GelAnalysis = (() => {
           ctx.stroke();
           ctx.restore();
 
-          // Peak number tag
           const pkIdx = Math.max(0, Math.min(n - 1, Math.round(b.yPeak * (n - 1))));
           ctx.fillStyle = b.color;
           ctx.font = 'bold 9.5px monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(`#${b.index}`, toX(pkIdx), Math.max(padT + 8, toY(sig[pkIdx]) - 3));
+          ctx.fillText(`#${b.index}${b.isRef ? '★' : ''}`, toX(pkIdx), Math.max(padT + 8, toY(sig[pkIdx]) - 3));
         });
       }
 
-      // Background baseline curve (dashed amber)
       ctx.beginPath();
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 1.3;
@@ -761,7 +781,6 @@ const GelAnalysis = (() => {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Main 1D signal trace
       ctx.beginPath();
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1.6;
@@ -778,33 +797,38 @@ const GelAnalysis = (() => {
       return;
     }
 
-    // Bar chart: if selected ROI has >=2 sub-bands, show sub-band Band % bars; otherwise show group ROI Rel bars
-    const selBands = sel && sel.bands ? sel.bands : [];
-    if (selBands.length >= 2 && groupRois.length === 1) {
-      const maxPct = Math.max(20, ...selBands.map(b => b.bandPct || 0));
+    // Sub-Band Comparison Bar Chart for Selected ROI (shows Rel. Qty relative to ★ reference band!)
+    if (mode === 'bandBars') {
+      const selBands = (sel && sel.bands && sel.bands.length) ? sel.bands : [];
+      if (!selBands.length) return;
+      const vals = selBands.map(b => b.relQty || 0);
+      const maxV = Math.max(1.1, ...vals);
       const padL = 10, padR = 10, padT = 22, padB = 18;
       const step = (w - padL - padR) / selBands.length;
       const bw = Math.max(10, Math.min(34, step - 6));
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`${sel.label} — Band %`, 8, 11);
+      ctx.fillText(`${sel.label} — Rel. Qty (★=1.00)`, 8, 11);
       selBands.forEach((b, i) => {
-        const barH = ((b.bandPct || 0) / maxPct) * (h - padT - padB);
+        const val = vals[i];
+        const barH = (val / maxV) * (h - padT - padB);
         const bx = padL + i * step + (step - bw) / 2;
         const by = h - padB - barH;
-        ctx.fillStyle = b.color;
+        ctx.fillStyle = (selectedBandId && b.id === selectedBandId) ? '#3b82f6' : b.color;
         ctx.fillRect(bx, by, bw, barH);
         ctx.fillStyle = '#94a3b8';
         ctx.font = '9.5px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`#${b.index}`, bx + bw / 2, h - 5);
+        const tag = (b.name ? b.name.slice(0, 5) : `#${b.index}`) + (b.isRef ? '★' : '');
+        ctx.fillText(tag, bx + bw / 2, h - 5);
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(`${b.bandPct.toFixed(1)}%`, bx + bw / 2, Math.max(19, by - 3));
+        ctx.fillText(val.toFixed(2), bx + bw / 2, Math.max(19, by - 3));
       });
       return;
     }
 
+    // Group ROI Bar Chart across lanes
     const metricVals = groupRois.map(r => hasCtrlNorm ? (r.ctrlNorm || 0) : (r.groupRel || 0));
     const maxVal = Math.max(1.1, ...metricVals);
     const padL = 10, padR = 10, padT = 22, padB = 18;
@@ -847,7 +871,7 @@ const GelAnalysis = (() => {
     const row = (cols) => cols.join(sep);
 
     const lines = [row([
-      'Group', 'ROI_Lane', 'Band_No', 'Est_Size', 'Rf', 'Area_px',
+      'Group', 'ROI_Lane', 'Band_No', 'Band_Name', 'Ref', 'Est_Size', 'Rf', 'Area_px',
       'Raw_Vol', 'BG_Mode', 'BG_Vol', 'Adj_Vol_Net', 'Band_Pct_In_ROI',
       'Peak_Height', 'Rel_Qty', 'ROI_Group_Rel', 'Target_Over_Ctrl', 'Norm_Fold_Ctrl'
     ])];
@@ -856,16 +880,18 @@ const GelAnalysis = (() => {
       const gRois = rois.filter(r => !r.isBg && r.groupId === g.id);
       for (const r of gRois) {
         const bands = (r.bands && r.bands.length) ? r.bands : [{
-          index: 1, estSize: null, estUnit: '', rf: +(r.y + r.h / 2).toFixed(3),
+          index: 1, name: '', isRef: r.id === g.refRoiId, estSize: null, estUnit: '', rf: +(r.y + r.h / 2).toFixed(3),
           areaPx: r.pxCount || 0, rawIntDen: r.rawIntDen || 0, bgTotal: r.bgTotal || 0,
-          netIntDen: r.netIntDen || 0, bandPct: 100, peakHeight: 0, relQty: r.groupRel || 0
+          netIntDen: r.netIntDen || 0, bandPct: 100, peakHeight: 0, relQty: r.groupRel || 0,
+          ctrlRatio: r.ctrlRatio, ctrlNorm: r.ctrlNorm
         }];
-        const cr = (r.ctrlRatio !== null && r.ctrlRatio !== undefined) ? r.ctrlRatio.toFixed(4) : '';
-        const cn = (r.ctrlNorm !== null && r.ctrlNorm !== undefined) ? r.ctrlNorm.toFixed(4) : '';
         for (const b of bands) {
+          const cr = (b.ctrlRatio !== null && b.ctrlRatio !== undefined) ? b.ctrlRatio.toFixed(4) : ((r.ctrlRatio !== null && r.ctrlRatio !== undefined) ? r.ctrlRatio.toFixed(4) : '');
+          const cn = (b.ctrlNorm !== null && b.ctrlNorm !== undefined) ? b.ctrlNorm.toFixed(4) : ((r.ctrlNorm !== null && r.ctrlNorm !== undefined) ? r.ctrlNorm.toFixed(4) : '');
           const szStr = b.estSize !== null ? formatSize(b.estSize, b.estUnit) : '';
           lines.push(row([
-            esc(g.name || 'Group'), esc(r.label || ''), b.index, esc(szStr), b.rf.toFixed(3), b.areaPx,
+            esc(g.name || 'Group'), esc(r.label || ''), b.index, esc(b.name || ''), b.isRef ? 'REF' : '',
+            esc(szStr), b.rf.toFixed(3), b.areaPx,
             b.rawIntDen.toFixed(2), cfg.bgMode, b.bgTotal.toFixed(2), b.netIntDen.toFixed(2),
             b.bandPct.toFixed(2), b.peakHeight.toFixed(4), b.relQty.toFixed(4),
             (r.groupRel || 0).toFixed(4), cr, cn
@@ -878,7 +904,7 @@ const GelAnalysis = (() => {
     for (const r of bgRois) {
       const gName = (r.groupId && groupById[r.groupId]) ? groupById[r.groupId].name : 'Global';
       lines.push(row([
-        esc(gName), esc(r.label || 'BG'), 'BG', '', '', r.pxCount || 0,
+        esc(gName), esc(r.label || 'BG'), 'BG', '', '', '', '', r.pxCount || 0,
         (r.rawIntDen || 0).toFixed(2), cfg.bgMode, (r.bgTotal || 0).toFixed(2), '0.00', '0.00', '0.0000', '', '', '', ''
       ]));
     }

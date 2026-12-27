@@ -53,27 +53,44 @@ const GEL_PRESETS = {
   }
 };
 
+function createDefaultAdjust() {
+  return {
+    preset: 'dna-inv',
+    channel: 'orig',
+    lut: 'none',
+    black: 0,
+    white: 100,
+    gamma: 1.0,
+    brightness: 0,
+    contrast: 0,
+    invert: false,
+    bgFlatten: false,
+    bgStrength: 65,
+    bgRadius: 55,
+    rotateDeg: 0,
+    rotate90: 0,
+    flipH: false,
+    flipV: false,
+    crop: { x: 0, y: 0, w: 1, h: 1 }
+  };
+}
+
+function createDefaultMarkerRef() {
+  return {
+    enabled: false,
+    opacity: 0.45,
+    blend: 'multiply', // 'multiply' | 'screen' | 'source-over'
+    offsetX: 0,
+    offsetY: 0,
+    hideOnExport: true,
+    fileName: ''
+  };
+}
+
 function createDefaultState() {
   return {
-    adjust: {
-      preset: 'dna-inv',
-      channel: 'orig',
-      lut: 'none',
-      black: 0,
-      white: 100,
-      gamma: 1.0,
-      brightness: 0,
-      contrast: 0,
-      invert: false,
-      bgFlatten: false,
-      bgStrength: 65,
-      bgRadius: 55,
-      rotateDeg: 0,
-      rotate90: 0,
-      flipH: false,
-      flipV: false,
-      crop: { x: 0, y: 0, w: 1, h: 1 }
-    },
+    adjust: createDefaultAdjust(),
+    markerRef: createDefaultMarkerRef(),
     multichannel: {
       enabled: false,
       layout: 'horizontal', // 'merge' | 'horizontal' | 'vertical' | 'grid'
@@ -84,6 +101,20 @@ function createDefaultState() {
       titleFontSize: 13,
       titleOffsetY: 0,
       channels: [] // { id, name, color, visible, black, white, gain, invert, offsetX, offsetY }
+    },
+    wbStack: {
+      enabled: false,
+      activePanelId: null,
+      targetWidth: 460,
+      gap: 18,
+      titlePos: 'bottom', // 'bottom' | 'left' | 'right' | 'top' | 'none'
+      titleFontSize: 15,
+      titleBold: false,
+      titleOffsetX: 0,
+      titleOffsetY: 0,
+      lockCropAspect: false,
+      unitTopOnly: true,
+      panels: [] // { id, title, visible, adjust, markerRef, markers }
     },
     layout: {
       autoMargin: true,
@@ -165,6 +196,7 @@ const uiState = {
   activeDragLaneIdx: null,
   hoverHit: null,
   densDrawBgMode: false,
+  lockedCropRatio: null,
   tempCrop: null,
   theme: 'dark',
   exportFormat: 'png'
@@ -252,9 +284,42 @@ const HistoryManager = (() => {
   return { push, clear, undo, redo, jumpTo, getEntries, onChange, updateButtons };
 })();
 
+// Resolve active editing target: either the focused WB panel (in WB Stack mode) or the root single gel
+function getActiveEditTarget(state) {
+  const wb = state && state.wbStack;
+  if (wb && wb.enabled && Array.isArray(wb.panels) && wb.panels.length > 0) {
+    let p = wb.panels.find(x => x.id === wb.activePanelId);
+    if (!p) { p = wb.panels[0]; wb.activePanelId = p.id; }
+    if (!p.adjust) p.adjust = createDefaultAdjust();
+    if (!p.markerRef) p.markerRef = createDefaultMarkerRef();
+    if (!Array.isArray(p.markers)) p.markers = [];
+    return {
+      isWbPanel: true,
+      key: p.id,
+      markerRefKey: p.id,
+      label: p.title || p.id,
+      panel: p,
+      adjust: p.adjust,
+      markerRef: p.markerRef,
+      markers: p.markers
+    };
+  }
+  if (state && !state.markerRef) state.markerRef = createDefaultMarkerRef();
+  return {
+    isWbPanel: false,
+    key: 'main',
+    markerRefKey: 'main',
+    label: 'Main',
+    panel: null,
+    adjust: state.adjust,
+    markerRef: state.markerRef,
+    markers: state.markers
+  };
+}
+
 // Remap all gel-anchored normalized coordinates (Markers, Lanes, ROIs, Measurements, Annotations)
 // when cropping or resetting crop so physical positions on the gel NEVER shift!
-function remapCoordinatesForCrop(state, oldCrop, newCrop) {
+function remapCoordinatesForCrop(state, oldCrop, newCrop, targetPanel = null) {
   const ox = oldCrop?.x ?? 0, oy = oldCrop?.y ?? 0;
   const ow = Math.max(1e-5, oldCrop?.w ?? 1), oh = Math.max(1e-5, oldCrop?.h ?? 1);
   const nx = newCrop?.x ?? 0, ny = newCrop?.y ?? 0;
@@ -268,6 +333,16 @@ function remapCoordinatesForCrop(state, oldCrop, newCrop) {
   const mapY = (v) => (oy + v * oh - ny) / nh;
   const scaleW = ow / nw;
   const scaleH = oh / nh;
+
+  // If cropping a single WB panel inside WB Stack mode, only remap THAT panel's markers!
+  if (targetPanel) {
+    for (const mk of (targetPanel.markers || [])) {
+      for (const b of (mk.bands || [])) {
+        if (Number.isFinite(b.y)) b.y = +mapY(b.y).toFixed(5);
+      }
+    }
+    return;
+  }
 
   // 1. Markers (keep exact physical Y without clamping so calibration & un-crop remain lossless)
   for (const mk of (state.markers || [])) {
@@ -337,4 +412,14 @@ function formatMatrixCell(val) {
   if (s === '') return '';
   if (s === '-') return '−';
   return s;
+}
+
+// Append crisp CJK fallbacks so Chinese lane/matrix/marker labels render cleanly across Canvas, PNG & SVG
+function resolveRenderFont(fontFam) {
+  const base = fontFam || 'Arial, Helvetica, sans-serif';
+  if (/YaHei|PingFang|SimSun|Noto Sans SC|Source Han/i.test(base)) return base;
+  if (/Times|serif/i.test(base) && !/sans-serif/i.test(base)) {
+    return `${base}, 'Songti SC', 'SimSun', serif`;
+  }
+  return `${base}, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif`;
 }

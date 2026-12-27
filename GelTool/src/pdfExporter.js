@@ -85,7 +85,7 @@ const VectorPdfWriter = (() => {
     const layout = GelRenderer.computeLayout(croppedCanvas, state, false);
     const { block, gelX, gelY, gelW, gelH, totalW, totalH } = layout;
 
-    const fontFam = state.layout.fontFamily || 'Arial, Helvetica, sans-serif';
+    const fontFam = resolveRenderFont(state.layout.fontFamily);
     const isTimes = /Times/i.test(fontFam);
     const isMono = /Courier|Mono/i.test(fontFam);
     const defaultTextColor = state.layout.textColor || (state.layout.bgColor === '#000000' ? '#ffffff' : '#111111');
@@ -131,20 +131,25 @@ const VectorPdfWriter = (() => {
     const imageObjs = [];
     for (let i = 0; i < block.rects.length; i++) {
       const p = block.rects[i];
-      const rgb = canvasToRgbBytes(p.canvas);
+      const srcCanvas = GelRenderer.compositePanelWithMarkerRef(p, true);
+      const rgb = canvasToRgbBytes(srcCanvas);
       const enc = await deflateRawRgb(rgb);
       const name = `Im${i}`;
-      imageObjs.push({ name, width: p.canvas.width, height: p.canvas.height, data: enc.data, compressed: enc.compressed });
+      imageObjs.push({ name, width: srcCanvas.width, height: srcCanvas.height, data: enc.data, compressed: enc.compressed });
 
       const x0 = gelX + p.rx;
       const yBottom = totalH - (gelY + p.ry + p.rh);
       ops.push(`q ${px(p.rw)} 0 0 ${px(p.rh)} ${px(x0)} ${yBottom.toFixed(2)} cm /${name} Do Q`);
 
-      // Panel title
+      // Panel title (WB Stack OR Multi-Channel)
       if (block.showTitles && p.title && p.titleY !== null) {
-        const mcOffY = state.multichannel?.titleOffsetY || 0;
-        const titleCol = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
-        pushText(p.title, x0 + p.rw / 2, gelY + p.titleY + mcOffY, block.titleFs, true, titleCol, 'center', 'bottom', 0);
+        if (block.mode === 'wbStack') {
+          pushText(p.title, gelX + p.titleX, gelY + p.titleY, block.titleFs, !!block.titleBold, defaultTextColor, p.titleAlign || 'center', p.titleBaseline || 'top', 0);
+        } else {
+          const mcOffY = state.multichannel?.titleOffsetY || 0;
+          const titleCol = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
+          pushText(p.title, x0 + p.rw / 2, gelY + p.titleY + mcOffY, block.titleFs, true, titleCol, 'center', 'bottom', 0);
+        }
       }
 
       // Panel border
@@ -158,7 +163,7 @@ const VectorPdfWriter = (() => {
     const topPanels = block.mode === 'horizontal' ? block.rects : [block.rects[0]];
     const lanePos = state.lanes.position || 'belowMatrix';
     const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
-    let topCursorY = gelY - 10;
+    let topCursorY = gelY - GelRenderer.getTopCursorStartOffset(block, state);
 
     const emitLanesPdf = (isBottom) => {
       if (!state.lanes.enabled) return;
@@ -213,13 +218,27 @@ const VectorPdfWriter = (() => {
         }
         const tx = titleAlign === 'left' ? titleLeftX : titleAnchorRight;
         pushText(row.title || '', tx, ry, mfs, true, defaultTextColor, titleAlign, 'middle', 0);
-        for (const tp of topPanels) {
-          for (let i = 0; i < state.lanes.count; i++) {
-            const disp = formatMatrixCell(row.values ? row.values[i] : '');
-            if (!disp) continue;
-            const lx = gelX + tp.rx + laneXs[i] * tp.rw;
-            const isSym = disp === '+' || disp === '−';
-            pushText(disp, lx, ry, isSym ? mfs + 1 : mfs, isSym, defaultTextColor, 'center', 'middle', 0);
+        if (row.type === 'wedge') {
+          const rgb = hexToPdfRgb(defaultTextColor);
+          for (const tp of topPanels) {
+            const wg = GelRenderer.computeWedgeGeom(row, tp, laneXs, gelX, ry, rh);
+            if (!wg) continue;
+            const pathCmd = `${px(wg.pts[0][0])} ${py(wg.pts[0][1])} m ${px(wg.pts[1][0])} ${py(wg.pts[1][1])} l ${px(wg.pts[2][0])} ${py(wg.pts[2][1])} l h`;
+            if (wg.outline) ops.push(`q ${rgb} RG 1.5 w ${pathCmd} S Q`);
+            else ops.push(`q ${rgb} rg ${pathCmd} f Q`);
+          }
+        } else {
+          for (const tp of topPanels) {
+            const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
+            const maxTextW = Math.max(24, laneStep * 0.92);
+            for (let i = 0; i < state.lanes.count; i++) {
+              const disp = formatMatrixCell(row.values ? row.values[i] : '');
+              if (!disp) continue;
+              const lx = gelX + tp.rx + laneXs[i] * tp.rw;
+              const isSym = disp === '+' || disp === '−';
+              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+              pushText(disp, lx, ry, effFs, isSym, defaultTextColor, 'center', 'middle', 0);
+            }
           }
         }
         topCursorY -= rh;
@@ -246,15 +265,19 @@ const VectorPdfWriter = (() => {
           const x1 = gelX + tp.rx + Math.max(laneXs[i0], laneXs[i1]) * tp.rw + padHalf + bxOff;
           const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
           const col = br.color || defaultTextColor;
-          ops.push(`q ${hexToPdfRgb(col)} RG 1.6 w ${px(x0)} ${py(by + 5)} m ${px(x0)} ${py(by)} l ${px(x1)} ${py(by)} l ${px(x1)} ${py(by + 5)} l S Q`);
-          pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, true, col, 'center', 'bottom', 0);
+          if (br.style === 'underline') {
+            ops.push(`q ${hexToPdfRgb(col)} RG 1.8 w ${px(x0)} ${py(by)} m ${px(x1)} ${py(by)} l S Q`);
+            pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, false, col, 'center', 'bottom', 0);
+          } else {
+            ops.push(`q ${hexToPdfRgb(col)} RG 1.6 w ${px(x0)} ${py(by + 5)} m ${px(x0)} ${py(by)} l ${px(x1)} ${py(by)} l ${px(x1)} ${py(by + 5)} l S Q`);
+            pushText(br.label || '', (x0 + x1) / 2, by - 4, br.fontSize || 12, true, col, 'center', 'bottom', 0);
+          }
         }
       }
     }
 
-    // 6. Marker Rulers
-    const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
-    for (const mk of state.markers) {
+    // 6. Marker Rulers (per-panel in WB Stack mode, or shared in single/MC mode)
+    const emitMarkerPdf = (mk, panelsForMk, allowUnit) => {
       const isRight = mk.side === 'right';
       const sign = isRight ? 1 : -1;
       const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
@@ -262,22 +285,40 @@ const VectorPdfWriter = (() => {
       const fs = mk.fontSize || 13;
       const col = mk.color || defaultTextColor;
       const align = isRight ? 'left' : 'right';
+      const isBold = block.mode !== 'wbStack';
 
-      if (mk.showUnitHeader && mk.unit) {
+      if (allowUnit && mk.showUnitHeader && mk.unit) {
+        const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
         const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + markerPanels[0].ry - 6 + (mk.unitOffsetY || 0);
-        pushText(`(${mk.unit})`, ux, uy, fs, true, col, align, 'bottom', 0);
+        const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+        pushText(unitText, ux, uy, fs, isBold, col, align, 'bottom', 0);
       }
-      for (const mp of markerPanels) {
+      for (const mp of panelsForMk) {
         for (const b of mk.bands) {
           if (b.y < -0.005 || b.y > 1.005) continue;
           const by = gelY + mp.ry + b.y * mp.rh;
           const tx = isRight ? edgeX + tickLen : edgeX - tickLen;
           const lx = isRight ? tx + 5 : tx - 5;
           ops.push(`q ${hexToPdfRgb(col)} RG 1.5 w ${px(edgeX)} ${py(by)} m ${px(tx)} ${py(by)} l S Q`);
-          pushText(b.label || String(b.value), lx, by, fs, true, col, align, 'middle', 0);
+          pushText(b.label || String(b.value), lx, by, fs, isBold, col, align, 'middle', 0);
         }
       }
+    };
+
+    if (block.mode === 'wbStack') {
+      const unitShownSide = { left: false, right: false };
+      const topOnly = state.wbStack.unitTopOnly !== false;
+      for (const mp of block.rects) {
+        for (const mk of (mp.panelMarkers || [])) {
+          const sideKey = mk.side === 'right' ? 'right' : 'left';
+          const allowUnit = !topOnly || !unitShownSide[sideKey];
+          emitMarkerPdf(mk, [mp], allowUnit);
+          if (mk.showUnitHeader && mk.unit) unitShownSide[sideKey] = true;
+        }
+      }
+    } else {
+      const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
+      for (const mk of state.markers) emitMarkerPdf(mk, markerPanels, true);
     }
 
     // 7. Free Annotations

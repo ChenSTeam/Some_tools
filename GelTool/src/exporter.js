@@ -10,12 +10,14 @@ const GelExporter = (() => {
       .replace(/"/g, '&quot;');
   }
 
-  // Extract clean primary font name for Adobe Illustrator compatibility
+  // Extract clean font stack with CJK fallback for Adobe Illustrator / Figma / Inkscape compatibility
   function primarySvgFont(fontFam) {
-    if (!fontFam) return 'Arial';
+    if (!fontFam) return 'Arial, Microsoft YaHei, PingFang SC, sans-serif';
     const first = fontFam.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
-    if (first === '-apple-system') return 'PingFang SC, Microsoft YaHei, Arial';
-    return first;
+    if (first === '-apple-system') return 'PingFang SC, Microsoft YaHei, Arial, sans-serif';
+    if (/Times/i.test(first)) return 'Times New Roman, SimSun, Songti SC, serif';
+    if (/Courier/i.test(first)) return 'Courier New, Microsoft YaHei, monospace';
+    return `${first}, Microsoft YaHei, PingFang SC, sans-serif`;
   }
 
   function renderToCanvas(state, scale = 2) {
@@ -84,7 +86,7 @@ const GelExporter = (() => {
     const { block, gelX, gelY, gelW, gelH, totalW, totalH } = layout;
 
     const svgFont = escXml(primarySvgFont(state.layout.fontFamily));
-    const fontFam = state.layout.fontFamily || 'Arial, Helvetica, sans-serif';
+    const fontFam = resolveRenderFont(state.layout.fontFamily);
     const defaultTextColor = state.layout.textColor || (state.layout.bgColor === '#000000' ? '#ffffff' : '#111111');
     const laneXs = getLanePositions(state.lanes);
 
@@ -99,14 +101,16 @@ const GelExporter = (() => {
       parts.push(`  </g>`);
     }
 
-    // Layer 2: Gel Panel Images (each channel / merge is its own separate layer image!)
+    // Layer 2: Gel Panel Images (each channel / WB strip is its own separate layer image!)
     parts.push(`  <g id="Gel_Images">`);
-    for (const p of block.rects) {
+    block.rects.forEach((p, idx) => {
       const px = gelX + p.rx, py = gelY + p.ry;
-      const dataUrl = p.canvas.toDataURL('image/png');
+      const srcCanvas = GelRenderer.compositePanelWithMarkerRef(p, true);
+      const dataUrl = srcCanvas.toDataURL('image/png');
       const layerId = escXml((p.title || p.id || 'Gel').replace(/[^a-zA-Z0-9_\u4e00-\u9fa5-]/g, '_'));
-      parts.push(`    <image id="Panel_${layerId}" x="${px}" y="${py}" width="${p.rw}" height="${p.rh}" href="${dataUrl}" xlink:href="${dataUrl}" preserveAspectRatio="none"/>`);
-    }
+      const imgId = block.mode === 'wbStack' ? `WB_Panel_${idx + 1}_${layerId}` : `Panel_${layerId}`;
+      parts.push(`    <image id="${imgId}" x="${px}" y="${py}" width="${p.rw}" height="${p.rh}" href="${dataUrl}" xlink:href="${dataUrl}" preserveAspectRatio="none"/>`);
+    });
     parts.push(`  </g>`);
 
     // Layer 3: Panel Borders
@@ -120,24 +124,38 @@ const GelExporter = (() => {
       parts.push(`  </g>`);
     }
 
-    // Layer 4: Multi-Channel Panel Titles
+    // Layer 4: Multi-Channel / WB Stack Panel Titles
     if (block.showTitles) {
-      const mcOffY = state.multichannel?.titleOffsetY || 0;
-      parts.push(`  <g id="Channel_Titles" font-family="${svgFont}" font-size="${block.titleFs}" font-weight="bold">`);
-      for (const p of block.rects) {
-        if (!p.title || p.titleY === null) continue;
-        const cx = (gelX + p.rx + p.rw / 2).toFixed(1);
-        const ty = (gelY + p.titleY + mcOffY).toFixed(1);
-        const col = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
-        parts.push(`    <text x="${cx}" y="${ty}" fill="${escXml(col)}" text-anchor="middle">${escXml(p.title)}</text>`);
+      if (block.mode === 'wbStack') {
+        const fw = block.titleBold ? 'bold' : 'normal';
+        parts.push(`  <g id="WB_Panel_Titles" font-family="${svgFont}" font-size="${block.titleFs}" font-weight="${fw}" fill="${escXml(defaultTextColor)}">`);
+        for (const p of block.rects) {
+          if (!p.title || p.titleY === null) continue;
+          const tx = (gelX + p.titleX).toFixed(1);
+          const ty = (gelY + p.titleY).toFixed(1);
+          const anchor = p.titleAlign === 'right' ? 'end' : (p.titleAlign === 'left' ? 'start' : 'middle');
+          const dyAttr = p.titleBaseline === 'top' ? ' dy="0.88em"' : (p.titleBaseline === 'middle' ? ' dy="0.35em"' : '');
+          parts.push(`    <text x="${tx}" y="${ty}"${dyAttr} text-anchor="${anchor}">${escXml(p.title)}</text>`);
+        }
+        parts.push(`  </g>`);
+      } else {
+        const mcOffY = state.multichannel?.titleOffsetY || 0;
+        parts.push(`  <g id="Channel_Titles" font-family="${svgFont}" font-size="${block.titleFs}" font-weight="bold">`);
+        for (const p of block.rects) {
+          if (!p.title || p.titleY === null) continue;
+          const cx = (gelX + p.rx + p.rw / 2).toFixed(1);
+          const ty = (gelY + p.titleY + mcOffY).toFixed(1);
+          const col = (p.isMerge || state.layout.bgColor === '#ffffff') ? defaultTextColor : p.color;
+          parts.push(`    <text x="${cx}" y="${ty}" fill="${escXml(col)}" text-anchor="middle">${escXml(p.title)}</text>`);
+        }
+        parts.push(`  </g>`);
       }
-      parts.push(`  </g>`);
     }
 
     const topPanels = block.mode === 'horizontal' ? block.rects : [block.rects[0]];
     const lanePos = state.lanes.position || 'belowMatrix';
     const hasMatrix = state.matrix.enabled && state.matrix.rows.length > 0;
-    let topCursorY = gelY - 10;
+    let topCursorY = gelY - GelRenderer.getTopCursorStartOffset(block, state);
 
     const emitLanesSvg = (isBottom) => {
       if (!state.lanes.enabled) return;
@@ -197,13 +215,29 @@ const GelExporter = (() => {
         const tx = titleAlign === 'left' ? titleLeftX.toFixed(1) : titleAnchorRight.toFixed(1);
         const anchor = titleAlign === 'left' ? 'start' : 'end';
         parts.push(`    <text x="${tx}" y="${ry}" dy="0.35em" text-anchor="${anchor}" font-weight="bold">${escXml(row.title || '')}</text>`);
-        for (const tp of topPanels) {
-          for (let i = 0; i < state.lanes.count; i++) {
-            const disp = formatMatrixCell(row.values ? row.values[i] : '');
-            if (!disp) continue;
-            const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
-            const isSym = disp === '+' || disp === '−';
-            parts.push(`    <text x="${lx}" y="${ry}" dy="0.35em" text-anchor="middle"${isSym ? ` font-weight="bold" font-size="${mfs + 1}"` : ''}>${escXml(disp)}</text>`);
+        if (row.type === 'wedge') {
+          for (const tp of topPanels) {
+            const wg = GelRenderer.computeWedgeGeom(row, tp, laneXs, gelX, topCursorY - rh / 2 + mxOffY, rh);
+            if (!wg) continue;
+            const ptsStr = wg.pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+            if (wg.outline) {
+              parts.push(`    <polygon points="${ptsStr}" fill="none" stroke="${escXml(defaultTextColor)}" stroke-width="1.5"/>`);
+            } else {
+              parts.push(`    <polygon points="${ptsStr}" fill="${escXml(defaultTextColor)}"/>`);
+            }
+          }
+        } else {
+          for (const tp of topPanels) {
+            const laneStep = laneXs.length > 1 ? Math.abs(laneXs[1] - laneXs[0]) * tp.rw : tp.rw * 0.25;
+            const maxTextW = Math.max(24, laneStep * 0.92);
+            for (let i = 0; i < state.lanes.count; i++) {
+              const disp = formatMatrixCell(row.values ? row.values[i] : '');
+              if (!disp) continue;
+              const lx = (gelX + tp.rx + laneXs[i] * tp.rw).toFixed(1);
+              const isSym = disp === '+' || disp === '−';
+              const effFs = GelRenderer.fitCellFontSize(disp, isSym ? mfs + 1 : mfs, isSym, maxTextW, fontFam);
+              parts.push(`    <text x="${lx}" y="${ry}" dy="0.35em" text-anchor="middle"${isSym ? ' font-weight="bold"' : ''} font-size="${effFs}">${escXml(disp)}</text>`);
+            }
           }
         }
         topCursorY -= rh;
@@ -233,16 +267,20 @@ const GelExporter = (() => {
           const by = topCursorY - (br.rowLevel || 0) * 28 + byOff;
           const col = escXml(br.color || defaultTextColor);
           const fs = br.fontSize || 12;
-          parts.push(`    <path d="M ${x0.toFixed(1)} ${(by + 5).toFixed(1)} L ${x0.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${(by + 5).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.6"/>`);
-          parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+          if (br.style === 'underline') {
+            parts.push(`    <line x1="${x0.toFixed(1)}" y1="${by.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" stroke-width="1.8"/>`);
+            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+          } else {
+            parts.push(`    <path d="M ${x0.toFixed(1)} ${(by + 5).toFixed(1)} L ${x0.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${by.toFixed(1)} L ${x1.toFixed(1)} ${(by + 5).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.6"/>`);
+            parts.push(`    <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${fs}" fill="${col}">${escXml(br.label || '')}</text>`);
+          }
         }
       }
       parts.push(`  </g>`);
     }
 
-    // Layer 8: Marker Rulers
-    const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
-    for (const mk of state.markers) {
+    // Layer 8: Marker Rulers (per-panel in WB Stack mode, or shared in single/MC mode)
+    const emitMarkerSvg = (mk, panelsForMk, allowUnit, idSuffix = '') => {
       const isRight = mk.side === 'right';
       const sign = isRight ? 1 : -1;
       const edgeX = (isRight ? (gelX + gelW) : gelX) + sign * (mk.offsetX || 0);
@@ -250,14 +288,16 @@ const GelExporter = (() => {
       const fs = mk.fontSize || 13;
       const col = escXml(mk.color || defaultTextColor);
       const anchor = isRight ? 'start' : 'end';
+      const fw = block.mode === 'wbStack' ? 'normal' : 'bold';
       const layerName = isRight ? 'Markers_Right' : 'Markers_Left';
-      parts.push(`  <g id="${layerName}_${escXml(mk.id)}" font-family="${svgFont}" font-size="${fs}" font-weight="bold">`);
-      if (mk.showUnitHeader && mk.unit) {
+      parts.push(`  <g id="${layerName}_${escXml(mk.id)}${idSuffix}" font-family="${svgFont}" font-size="${fs}" font-weight="${fw}">`);
+      if (allowUnit && mk.showUnitHeader && mk.unit) {
+        const unitText = block.mode === 'wbStack' ? mk.unit : `(${mk.unit})`;
         const ux = (isRight ? edgeX + tickLen + 5 : edgeX - tickLen - 5) + (mk.unitOffsetX || 0);
-        const uy = gelY + markerPanels[0].ry - 6 + (mk.unitOffsetY || 0);
-        parts.push(`    <text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" fill="${col}" text-anchor="${anchor}">(${escXml(mk.unit)})</text>`);
+        const uy = gelY + panelsForMk[0].ry - 6 + (mk.unitOffsetY || 0);
+        parts.push(`    <text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" fill="${col}" text-anchor="${anchor}">${escXml(unitText)}</text>`);
       }
-      for (const mp of markerPanels) {
+      for (const mp of panelsForMk) {
         for (const b of mk.bands) {
           if (b.y < -0.005 || b.y > 1.005) continue;
           const by = (gelY + mp.ry + b.y * mp.rh).toFixed(1);
@@ -268,6 +308,22 @@ const GelExporter = (() => {
         }
       }
       parts.push(`  </g>`);
+    };
+
+    if (block.mode === 'wbStack') {
+      const unitShownSide = { left: false, right: false };
+      const topOnly = state.wbStack.unitTopOnly !== false;
+      block.rects.forEach((mp, idx) => {
+        for (const mk of (mp.panelMarkers || [])) {
+          const sideKey = mk.side === 'right' ? 'right' : 'left';
+          const allowUnit = !topOnly || !unitShownSide[sideKey];
+          emitMarkerSvg(mk, [mp], allowUnit, `_P${idx + 1}`);
+          if (mk.showUnitHeader && mk.unit) unitShownSide[sideKey] = true;
+        }
+      });
+    } else {
+      const markerPanels = block.mode === 'vertical' ? block.rects : [block.rects[0]];
+      for (const mk of state.markers) emitMarkerSvg(mk, markerPanels, true, '');
     }
 
     // Layer 9: Free Annotations
@@ -400,6 +456,9 @@ const GelExporter = (() => {
     if (mc && mc.enabled && mc.channels.length) {
       lines.push(`Multi-Channel: ON | Layout=${mc.layout} | Blend=${mc.blend} | Channels=${mc.channels.map(c => `${c.name}(${c.color}, [${c.black}-${c.white}%], gain=${c.gain})`).join('; ')}`);
     }
+    if (state.wbStack && state.wbStack.enabled && state.wbStack.panels.length) {
+      lines.push(`WB Stack: ON | Width=${state.wbStack.targetWidth}px | TitlePos=${state.wbStack.titlePos} | Panels=${state.wbStack.panels.map(p => `${p.title || p.id}(visible=${p.visible}, levels=[${(p.adjust?.black ?? 0).toFixed(1)}-${(p.adjust?.white ?? 100).toFixed(1)}%], inv=${!!p.adjust?.invert})`).join('; ')}`);
+    }
     return lines.join('\n');
   }
 
@@ -408,7 +467,7 @@ const GelExporter = (() => {
     if (!src) return;
     const { rawCanvas } = ImagePipeline.getCanvases();
     const payload = {
-      version: 2,
+      version: 3,
       app: 'GelTool',
       appVersion: GELTOOL_VERSION,
       savedAt: new Date().toISOString(),
@@ -421,6 +480,8 @@ const GelExporter = (() => {
       },
       sourceDataUrl: rawCanvas.toDataURL('image/png'),
       channelSources: ImagePipeline.serializeChannelSources(),
+      wbSources: ImagePipeline.serializeWbSources(),
+      markerRefSources: ImagePipeline.serializeMarkerRefSources(),
       state
     };
     downloadBlob(new Blob([JSON.stringify(payload)], { type: 'application/json' }), `${getBaseName()}.geltool.json`);
